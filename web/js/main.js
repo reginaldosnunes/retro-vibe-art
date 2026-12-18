@@ -223,11 +223,22 @@ function makeTestPattern() {
   return { kind: "image", el: c, w: c.width, h: c.height, name: "padrao-de-teste" };
 }
 
-function setSource(src) {
-  if (app.source?.kind === "video") {
-    app.source.el.pause();
-    URL.revokeObjectURL(app.source.el.src);
+// Libera tudo que a mídia anterior ocupava (URL blob, decodificador de vídeo, áudio).
+function releaseSource(src) {
+  if (!src) return;
+  if (src.kind === "video") {
+    src.el.pause();
+    src.el.removeAttribute("src");
+    src.el.load();
+    src.audio?.ctx.close();
+  } else if (src.kind === "image") {
+    src.el.removeAttribute("src");
   }
+  if (src.url) URL.revokeObjectURL(src.url);
+}
+
+function setSource(src) {
+  releaseSource(app.source);
   app.source = src;
   const isVideo = src.kind === "video";
   $("playBtn").disabled = !isVideo;
@@ -258,28 +269,35 @@ async function openFile(file) {
     importProfiles(JSON.parse(await file.text()), file.name);
     return;
   }
-  const url = URL.createObjectURL(file);
-  if (file.type.startsWith("video/")) {
-    const v = document.createElement("video");
-    v.src = url;
-    v.loop = true;
-    v.playsInline = true;
-    v.preload = "auto";
-    await new Promise((ok, fail) => {
-      v.addEventListener("loadeddata", ok, { once: true });
-      v.addEventListener("error", () => fail(new Error("Não foi possível abrir o vídeo (codec não suportado?)")), { once: true });
-    });
-    watchVideoFrames(v);
-    setSource({ kind: "video", el: v, w: v.videoWidth, h: v.videoHeight, name });
-    setStatus(`${file.name} — ${v.videoWidth}×${v.videoHeight}, ${fmtTime(v.duration)}`);
-  } else if (file.type.startsWith("image/")) {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    setSource({ kind: "image", el: img, w: img.naturalWidth, h: img.naturalHeight, name });
-    setStatus(`${file.name} — ${img.naturalWidth}×${img.naturalHeight}`);
-  } else {
+  const isVideo = file.type.startsWith("video/");
+  if (!isVideo && !file.type.startsWith("image/")) {
     throw new Error("Tipo de arquivo não suportado: " + (file.type || file.name));
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    if (isVideo) {
+      const v = document.createElement("video");
+      v.src = url;
+      v.loop = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      await new Promise((ok, fail) => {
+        v.addEventListener("loadeddata", ok, { once: true });
+        v.addEventListener("error", () => fail(new Error("Não foi possível abrir o vídeo (codec não suportado?)")), { once: true });
+      });
+      watchVideoFrames(v);
+      setSource({ kind: "video", el: v, url, w: v.videoWidth, h: v.videoHeight, name });
+      setStatus(`${file.name} — ${v.videoWidth}×${v.videoHeight}, ${fmtTime(v.duration)}`);
+    } else {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      setSource({ kind: "image", el: img, url, w: img.naturalWidth, h: img.naturalHeight, name });
+      setStatus(`${file.name} — ${img.naturalWidth}×${img.naturalHeight}`);
+    }
+  } catch (e) {
+    URL.revokeObjectURL(url); // arquivo inválido: não deixa a URL presa na memória
+    throw e;
   }
 }
 
