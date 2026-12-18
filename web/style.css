@@ -60,5 +60,9 @@ button:disabled { opacity: .4; cursor: default; }
   background: rgba(0, 0, 0, .6);
 }
 #preview.dragging #dropHint { display: flex; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#preview:fullscreen { background: #000; padding: 0; }
+#preview:fullscreen #canvas { box-shadow: none; }
+#preview.idle { cursor: none; }
 #status { padding: 6px 12px; color: var(--muted); border-top: 1px solid var(--line); min-height: 28px; font-size: 12px; }
 #status.error { color: #ff6b6b; }

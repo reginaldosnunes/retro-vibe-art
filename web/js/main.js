@@ -6,13 +6,34 @@ import {
 const $ = (id) => document.getElementById(id);
 const canvas = $("canvas");
 const IMPORTED_KEY = "retrovibe.importedProfiles";
+const PREFS_KEY = "retrovibe.prefs";
+
+// Preferências de visualização (não fazem parte do perfil), lembradas entre sessões.
+const PREF_DEFAULTS = {
+  fullscreenRes: "screen", // "screen" = resolução nativa da tela | "output" = resolução de saída
+  loop: true,
+};
+const PREF_KEYS = Object.keys(PREF_DEFAULTS);
+
+function loadPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+    return Object.fromEntries(PREF_KEYS.map((k) => [k, saved[k] ?? PREF_DEFAULTS[k]]));
+  } catch {
+    return { ...PREF_DEFAULTS };
+  }
+}
+
+function savePrefs() {
+  localStorage.setItem(PREFS_KEY, JSON.stringify(Object.fromEntries(PREF_KEYS.map((k) => [k, app.output[k]]))));
+}
 
 // ------------------------------------------------------------------ estado
 const app = {
   profiles: [],
   profileId: null,
   params: { ...PROFILE_DEFAULTS },
-  output: { ...OUTPUT_DEFAULTS },
+  output: { ...OUTPUT_DEFAULTS, ...loadPrefs() },
   source: null,          // { kind: 'image'|'video', el, w, h, name }
   dirty: true,
   lastTime: -1,
@@ -69,6 +90,8 @@ const CONTROL_GROUPS = [
       options: [["720", "720p"], ["1080", "1080p"], ["1440", "1440p"], ["2160", "2160p"], ["0", "Original"]] },
     { key: "effectsFps", label: "Taxa dos efeitos", type: "select", out: true, int: true,
       options: [["20", "20 Hz (como no app)"], ["30", "30 Hz"], ["60", "60 Hz"]] },
+    { key: "fullscreenRes", label: "Tela cheia", type: "select", out: true,
+      options: [["screen", "Resolução da tela"], ["output", "Resolução de saída"]] },
   ]],
 ];
 
@@ -112,7 +135,8 @@ function buildControls() {
         if (input.type === "range" || c.int) v = Number(v);
         (c.out ? app.output : app.params)[c.key] = v;
         if (output) output.value = formatValue(v, c);
-        if (c.key === "outputSize") resizeOutput();
+        if (c.key === "outputSize" || c.key === "fullscreenRes") resizeOutput();
+        if (PREF_KEYS.includes(c.key)) savePrefs();
         if (c.key === "burnIn") renderer.resetBurnIn();
         app.dirty = true;
       };
@@ -241,9 +265,9 @@ function setSource(src) {
   releaseSource(app.source);
   app.source = src;
   const isVideo = src.kind === "video";
-  $("playBtn").disabled = !isVideo;
-  $("seek").disabled = !isVideo;
-  $("playBtn").textContent = "▶";
+  for (const id of ["playBtn", "seek", "loopBtn"]) $(id).disabled = !isVideo;
+  if (isVideo) src.el.loop = app.output.loop;
+  updatePlayButton();
   $("timeLabel").textContent = isVideo ? fmtTime(0) + " / " + fmtTime(src.el.duration) : "--:--";
   $("exportVideo").textContent = isVideo ? "Exportar vídeo" : "Exportar loop (6s)";
   resizeOutput();
@@ -257,6 +281,11 @@ function resizeOutput() {
   const { w, h } = app.source;
   const target = app.output.outputSize;
   let scale = target > 0 ? target / Math.min(w, h) : 1;
+  if (isFullscreen() && app.output.fullscreenRes === "screen" && !app.exporting) {
+    // Cabe na tela em pixels físicos: scanlines/pixels nítidos, sem reescala do navegador.
+    const dpr = window.devicePixelRatio || 1;
+    scale = Math.min((window.innerWidth * dpr) / w, (window.innerHeight * dpr) / h);
+  }
   scale = Math.min(scale, 4096 / Math.max(w, h));
   const even = (v) => Math.max(2, Math.round(v / 2) * 2);
   renderer.setSize(even(w * scale), even(h * scale));
@@ -278,7 +307,7 @@ async function openFile(file) {
     if (isVideo) {
       const v = document.createElement("video");
       v.src = url;
-      v.loop = true;
+      v.loop = app.output.loop;
       v.playsInline = true;
       v.preload = "auto";
       await new Promise((ok, fail) => {
@@ -312,6 +341,7 @@ function watchVideoFrames(v) {
   } else {
     v.addEventListener("timeupdate", () => (videoFrameReady = true));
   }
+  for (const ev of ["play", "pause", "ended"]) v.addEventListener(ev, updatePlayButton);
   v.addEventListener("seeked", () => {
     videoFrameReady = true;
     renderer.resetBurnIn();
@@ -477,8 +507,7 @@ async function exportVideo() {
     clearInterval(progressTimer);
     stream.getVideoTracks().forEach((t) => t.stop());
     if (src.kind === "video") {
-      src.el.loop = true;
-      $("playBtn").textContent = "▶";
+      src.el.loop = app.output.loop;
     }
     app.exporting = false;
     setExportingUi(false);
@@ -487,8 +516,8 @@ async function exportVideo() {
 
 function setExportingUi(on) {
   const isVideo = app.source?.kind === "video";
-  for (const id of ["exportVideo", "exportPng", "fileInput", "profileSelect"]) $(id).disabled = on;
-  for (const id of ["playBtn", "seek"]) $(id).disabled = on || !isVideo;
+  for (const id of ["exportVideo", "exportPng", "fileInput", "profileSelect", "fullscreenBtn", "ctl-outputSize", "ctl-fullscreenRes"]) $(id).disabled = on;
+  for (const id of ["playBtn", "seek", "loopBtn"]) $(id).disabled = on || !isVideo;
 }
 
 function saveProfile() {
@@ -498,6 +527,30 @@ function saveProfile() {
   const data = toCrtProfile(app.params, name);
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), slug(name) + ".json");
   importProfiles(data, name + ".json");
+}
+
+// ------------------------------------------------------------------ tela cheia / vídeo
+const isFullscreen = () => document.fullscreenElement === $("preview");
+
+function toggleFullscreen() {
+  if (app.exporting) return;
+  if (isFullscreen()) document.exitFullscreen();
+  else $("preview").requestFullscreen().catch((e) => setStatus("Tela cheia indisponível: " + e.message, true));
+}
+
+// Esconde o cursor após 2,5 s parado em tela cheia.
+let idleTimer;
+function nudgeCursor() {
+  const preview = $("preview");
+  preview.classList.remove("idle");
+  clearTimeout(idleTimer);
+  if (isFullscreen()) idleTimer = setTimeout(() => preview.classList.add("idle"), 2500);
+}
+
+function updatePlayButton() {
+  const v = app.source?.kind === "video" ? app.source.el : null;
+  $("playBtn").textContent = v && !v.paused ? "❚❚" : "▶";
+  $("loopBtn").setAttribute("aria-pressed", String(app.output.loop));
 }
 
 // ------------------------------------------------------------------ util / UI
@@ -537,8 +590,22 @@ function bindUi() {
     const v = app.source?.el;
     if (!v || app.source.kind !== "video") return;
     if (v.paused) v.play(); else v.pause();
-    $("playBtn").textContent = v.paused ? "▶" : "❚❚";
   });
+  $("loopBtn").addEventListener("click", () => {
+    app.output.loop = !app.output.loop;
+    if (app.source?.kind === "video") app.source.el.loop = app.output.loop;
+    updatePlayButton();
+    savePrefs();
+  });
+  $("fullscreenBtn").addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", () => {
+    $("fullscreenBtn").setAttribute("aria-pressed", String(isFullscreen()));
+    resizeOutput();
+    nudgeCursor();
+  });
+  window.addEventListener("resize", () => isFullscreen() && resizeOutput());
+  $("preview").addEventListener("pointermove", nudgeCursor);
+  $("preview").addEventListener("dblclick", toggleFullscreen);
   $("seek").addEventListener("input", (e) => {
     const v = app.source?.el;
     if (v?.duration) v.currentTime = Number(e.target.value) * v.duration;
@@ -561,7 +628,12 @@ function bindUi() {
   document.body.addEventListener("drop", (e) => e.preventDefault());
 
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && e.target === document.body) {
+    const typing = e.target.matches?.("input[type=text], input[type=number], textarea, select");
+    if (e.code === "KeyF" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      toggleFullscreen();
+    }
+    if (e.code === "Space" && (e.target === document.body || isFullscreen())) {
       e.preventDefault();
       $("playBtn").click();
     }
