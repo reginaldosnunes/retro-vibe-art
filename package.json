@@ -13,12 +13,16 @@
     "url": "https://github.com/reginaldosnunes/retro-vibe-art/issues"
   },
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "profiles": "node scripts/build-profiles.mjs"
+    "profiles": "node scripts/build-profiles.mjs",
+    "cli": "node packages/cli/bin/retro-vibe-art.js"
   },
   "dependencies": {
     "@fontsource/vt323": "^5.3.1",

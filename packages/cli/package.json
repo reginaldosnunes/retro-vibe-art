@@ -1,0 +1,20 @@
+{
+  "name": "@retro-vibe-art/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Retro Vibe Art CLI: applies the cool-retro-term CRT effect to images from the command line (headless Chrome + the app's own WebGL2 pipeline).",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "retro-vibe-art": "./bin/retro-vibe-art.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

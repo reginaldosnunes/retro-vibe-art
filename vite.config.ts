@@ -10,6 +10,15 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },
   },
+  build: {
+    // render.html: página mínima usada pela CLI (packages/cli) para renderizar sem interface.
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, "index.html"),
+        render: path.resolve(import.meta.dirname, "render.html"),
+      },
+    },
+  },
   server: { port: 5173, host: "127.0.0.1" },
   preview: { port: 4173, host: "127.0.0.1" },
 });

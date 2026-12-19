@@ -34,6 +34,25 @@ Online: <https://reginaldosnunes.github.io/retro-vibe-art/> · Código-fonte: <h
 - **Salvar** (perfil) baixa um JSON compatível com o cool-retro-term.
 - Perfis importados (abertos, arrastados ou salvos) ficam no `localStorage` deste navegador, no grupo **Importados**. O menu **⋯** ao lado de Salvar exclui o perfil importado selecionado (com **Desfazer**), exporta todos num único `.json` e importa perfis. Use isso para fazer backup ou levar a coleção para outro navegador.
 
+## Linha de comando (CLI)
+
+Aplica os efeitos em imagens sem abrir a interface. A CLI abre o Chrome sem janela e roda o **mesmo pipeline WebGL2 do app**, por meio de uma página mínima (`render.html`). Por isso o resultado é idêntico ao do site. Precisa do Chrome ou Chromium instalado (ou de `CHROME_PATH`) e do build do app.
+
+```bash
+npm install && npm run build
+npm run cli -- profiles                                   # lista os 27 perfis
+npm run cli -- render foto.jpg -p "Deep Blue" -o foto-crt.png
+npm run cli -- render prints/*.png -p "Monochrome Green" -p "Default Amber" -o saida/
+npm run cli -- render foto.jpg -p all -s 720 -f webp -o galeria/
+npm run cli -- --help                                     # todas as opções
+```
+
+- `-p` aceita um perfil embutido (pode repetir, e `all` usa todos). `--profile-file` aceita um `.json` do cool-retro-term.
+- `--size`, `--lines`, `--opacity`, `--original-colors`, `--pixelated` e `--set chave=valor` correspondem aos controles do painel.
+- `--time` fixa o instante do ruído e do flicker. O mesmo comando gera sempre a mesma imagem.
+- Sem GPU, o WebGL roda por software (SwiftShader). Leva cerca de 1 s por imagem em 1080p. `--gpu` usa a placa de vídeo.
+- Em contêineres onde o sandbox do Chrome não sobe, use `--no-sandbox` (ou `RETRO_NO_SANDBOX=1`).
+
 ## Estrutura
 
 Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.shadcn.com) (estilo new-york, configurados em `components.json`).
@@ -51,6 +70,8 @@ Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.
 | `src/components/ui/` | Componentes shadcn (sidebar, slider, select, dialog…) |
 | `public/assets/allNoise512.png` | Textura de ruído original do cool-retro-term |
 | `public/profiles/profiles.json` | Perfis gerados por `scripts/build-profiles.mjs` (14 presets do QML + 13 da comunidade, em `cool-retro-term-profiles/*.json`) |
+| `render.html` + `src/render/main.ts` | Página de renderização sem interface usada pela CLI (`window.retroRender`) |
+| `packages/cli/` | CLI `retro-vibe-art` (workspace npm próprio, com `puppeteer-core`). Não entra no bundle do site |
 
 Para adicionar componentes shadcn: `npx shadcn@latest add <componente>`.
 
