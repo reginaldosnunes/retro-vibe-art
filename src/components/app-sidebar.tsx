@@ -12,6 +12,7 @@ import {
 
 import { CameraControls } from "@/components/camera-controls";
 import { EmulatorControls } from "@/components/emulator-controls";
+import { VideoControls } from "@/components/video-controls";
 import { LanguageSwitch } from "@/components/language-switch";
 import { GithubIcon } from "@/components/github-icon";
 import { ControlRow } from "@/components/control-row";
@@ -174,6 +175,7 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
+              {state.source?.kind === "video" && !collapsed && <VideoControls />}
               {cameraOn && !collapsed && <CameraControls />}
               <SidebarMenu className="mt-1">
                 <SidebarMenuItem>
