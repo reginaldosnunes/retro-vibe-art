@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 
+import { usePreviewGestures } from "@/components/use-preview-gestures";
 import { engine } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ export function Preview() {
   const [dragging, setDragging] = useState(false);
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { hud, handlers } = usePreviewGestures();
 
   useEffect(() => engine.attach(canvasRef.current!, containerRef.current!), []);
 
@@ -32,8 +34,12 @@ export function Preview() {
     <div
       ref={containerRef}
       data-idle={idle && fullscreen}
-      className="relative min-h-0 flex-1 overflow-hidden bg-[radial-gradient(ellipse_at_center,oklch(0.2_0.01_150),transparent_70%)] data-[idle=true]:cursor-none [&:fullscreen]:bg-black"
-      onPointerMove={nudge}
+      className="relative min-h-0 flex-1 touch-none overflow-hidden bg-[radial-gradient(ellipse_at_center,oklch(0.2_0.01_150),transparent_70%)] data-[idle=true]:cursor-none [&:fullscreen]:bg-black"
+      {...handlers}
+      onPointerMove={(e) => {
+        nudge();
+        handlers.onPointerMove(e);
+      }}
       onDoubleClick={() => engine.toggleFullscreen()}
       onDragOver={(e) => {
         e.preventDefault();
@@ -65,6 +71,32 @@ export function Preview() {
         <span className="bg-background/80 absolute top-6 left-6 rounded-md border px-2 py-1 font-mono text-xs tracking-wider uppercase backdrop-blur">
           Original
         </span>
+      )}
+
+      {/* Indicador dos gestos de toque */}
+      {hud && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center">
+          <div
+            role="status"
+            className="bg-background/80 flex min-w-40 flex-col items-center gap-1.5 rounded-lg border px-4 py-2 shadow-lg backdrop-blur"
+          >
+            {hud.kind === "profile" ? (
+              <>
+                <span className="text-sm font-medium">{hud.text}</span>
+                {hud.edge && <span className="text-muted-foreground text-[11px]">fim da lista</span>}
+              </>
+            ) : (
+              <>
+                <span className="text-muted-foreground text-[11px] tracking-wider uppercase">
+                  Opacidade <span className="text-foreground font-mono">{Math.round(hud.value * 100)}%</span>
+                </span>
+                <span className="bg-muted h-1 w-32 overflow-hidden rounded-full">
+                  <span className="bg-primary block h-full" style={{ width: `${hud.value * 100}%` }} />
+                </span>
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {dragging && (

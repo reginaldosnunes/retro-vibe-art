@@ -166,10 +166,7 @@ export function AppSidebar() {
                         // preventDefault impede o Radix de abrir a lista (ele ignora eventos já tratados).
                         if (e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
                         e.preventDefault();
-                        const ordered = groupProfiles(state.profiles).flatMap(([, items]) => items);
-                        const i = ordered.findIndex((p) => p.id === state.profileId);
-                        const next = ordered[i + (e.key === "ArrowDown" ? 1 : -1)];
-                        if (next) engine.selectProfile(next.id);
+                        engine.stepProfile(e.key === "ArrowDown" ? 1 : -1);
                       }}
                     >
                       <SelectValue placeholder="Carregando perfis…" />

@@ -293,6 +293,25 @@ export class Engine {
     this.dirty = true;
   }
 
+  /** Perfis na ordem em que aparecem na lista (agrupados, na ordem de chegada dos grupos). */
+  orderedProfiles(): ProfileEntry[] {
+    const groups = new Map<string, ProfileEntry[]>();
+    for (const p of this.state.profiles) {
+      if (!groups.has(p.group)) groups.set(p.group, []);
+      groups.get(p.group)!.push(p);
+    }
+    return [...groups.values()].flat();
+  }
+
+  /** Vai para o perfil seguinte/anterior da lista; para nas pontas. Retorna o perfil atual. */
+  stepProfile(dir: 1 | -1): ProfileEntry | undefined {
+    const ordered = this.orderedProfiles();
+    const i = ordered.findIndex((p) => p.id === this.state.profileId);
+    const next = ordered[i + dir];
+    if (next && !this.state.exporting) this.selectProfile(next.id);
+    return next ?? ordered[i];
+  }
+
   resetProfile() {
     if (this.state.profileId) this.selectProfile(this.state.profileId);
   }
