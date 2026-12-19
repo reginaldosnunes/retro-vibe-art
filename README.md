@@ -25,6 +25,7 @@ Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
 - **Salvar PNG** exporta o frame atual na resolução de saída.
 - **Exportar vídeo** grava o vídeo inteiro com áudio (MP4 ou WebM, conforme o navegador). Para foto, grava um loop animado de 6 s.
 - **Salvar** (perfil) baixa um JSON compatível com o cool-retro-term.
+- Perfis importados (abertos, arrastados ou salvos) ficam no `localStorage` deste navegador, no grupo **Importados**. O menu **⋯** ao lado de Salvar exclui o perfil importado selecionado (com **Desfazer**), exporta todos num único `.json` e importa perfis. Use isso para fazer backup ou levar a coleção para outro navegador.
 
 ## Estrutura
 

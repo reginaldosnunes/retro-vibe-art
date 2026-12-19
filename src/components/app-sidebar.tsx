@@ -1,5 +1,13 @@
 import { useRef, useState } from "react";
-import { Camera, ChevronRight, ExternalLink, FolderOpen, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
+import {
+  Camera,
+  ChevronRight,
+  Download,
+  Ellipsis,
+  ExternalLink,
+  FolderOpen,
+  Trash2,
+  Upload, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
 import { CameraControls } from "@/components/camera-controls";
 import { GithubIcon } from "@/components/github-icon";
@@ -7,6 +15,14 @@ import { ControlRow } from "@/components/control-row";
 import { SaveProfileDialog } from "@/components/save-profile-dialog";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
@@ -62,6 +78,7 @@ export function AppSidebar() {
   const { state: sidebarState, isMobile, setOpen } = useSidebar();
   const collapsed = sidebarState === "collapsed" && !isMobile;
   const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(CONTROL_GROUPS.map((g) => [g.id, g.defaultOpen])),
@@ -77,6 +94,8 @@ export function AppSidebar() {
   const isLocked = (c: ControlDef) => state.exporting && LOCKED_WHILE_EXPORTING.has(c.key);
   const cameraOn = state.source?.kind === "camera";
   const profileName = state.profiles.find((p) => p.id === state.profileId)?.name ?? "—";
+  const importedCount = state.profiles.filter((p) => p.group === "Importados").length;
+  const currentImported = engine.isImported(state.profileId);
 
   return (
     <Sidebar collapsible="icon">
@@ -198,13 +217,48 @@ export function AppSidebar() {
                     </SelectContent>
                   </Select>
                   <ControlRow control={OPACITY_CONTROL} state={state} />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
                     <Button variant="outline" size="sm" onClick={() => engine.resetProfile()} title="Descartar ajustes">
                       <RotateCcw /> Restaurar
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setSaveOpen(true)} title="Baixar perfil .json">
                       <Save /> Salvar
                     </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="px-2" aria-label="Gerenciar perfis importados" title="Gerenciar perfis importados">
+                          <Ellipsis />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-60">
+                        <DropdownMenuLabel>Perfis importados ({importedCount}) · ficam neste navegador</DropdownMenuLabel>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={!currentImported || state.exporting}
+                          onSelect={() => state.profileId && engine.deleteImported(state.profileId)}
+                        >
+                          <Trash2 />
+                          {currentImported ? <span className="truncate">Excluir “{profileName}”</span> : "Excluir (só importados)"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem disabled={!importedCount} onSelect={() => engine.exportImported()}>
+                          <Download /> Exportar todos (.json)
+                        </DropdownMenuItem>
+                        <DropdownMenuItem disabled={state.exporting} onSelect={() => importRef.current?.click()}>
+                          <Upload /> Importar perfis…
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <input
+                      ref={importRef}
+                      type="file"
+                      hidden
+                      multiple
+                      accept=".json,application/json"
+                      onChange={(e) => {
+                        engine.openFiles([...(e.target.files ?? [])]).then(() => (e.target.value = ""));
+                      }}
+                    />
                   </div>
                   <a
                     href={COMMUNITY_THEMES_URL}

@@ -361,10 +361,61 @@ export class Engine {
       lastId = entry.id;
     }
     if (!lastId) throw new Error("Nenhum perfil válido em " + fileName);
-    localStorage.setItem(IMPORTED_KEY, JSON.stringify(imported));
-    this.set({ profiles: this.state.profiles.filter((p) => p.group !== "Importados").concat(imported) });
+    this.storeImported(imported);
     this.selectProfile(lastId);
     toast.success(list.length > 1 ? `${list.length} perfis importados` : `Perfil importado: ${lastId.slice(9)}`);
+  }
+
+  /** Grava os importados no localStorage e atualiza a lista do seletor. */
+  private storeImported(list: ProfileEntry[]) {
+    localStorage.setItem(IMPORTED_KEY, JSON.stringify(list));
+    this.set({ profiles: this.state.profiles.filter((p) => p.group !== "Importados").concat(list) });
+  }
+
+  isImported(id: string | null) {
+    return !!id && this.state.profiles.some((p) => p.id === id && p.group === "Importados");
+  }
+
+  /** Exclui um perfil importado deste navegador, com "Desfazer" no aviso. */
+  deleteImported(id: string) {
+    const list = loadImported();
+    const index = list.findIndex((p) => p.id === id);
+    if (index < 0) return;
+    const [removed] = list.splice(index, 1);
+
+    // Se era o selecionado, passa para o vizinho na lista (o anterior, ou o seguinte).
+    let nextId: string | null = null;
+    if (this.state.profileId === id) {
+      const ordered = this.orderedProfiles();
+      const j = ordered.findIndex((p) => p.id === id);
+      nextId = (ordered[j - 1] ?? ordered[j + 1])?.id ?? null;
+    }
+    this.storeImported(list);
+    if (nextId) this.selectProfile(nextId);
+
+    toast.success(`Perfil excluído: ${removed.name}`, {
+      action: {
+        label: "Desfazer",
+        onClick: () => {
+          const current = loadImported().filter((p) => p.id !== removed.id);
+          current.splice(Math.min(index, current.length), 0, removed);
+          this.storeImported(current);
+          this.selectProfile(removed.id);
+        },
+      },
+    });
+  }
+
+  /** Baixa todos os importados num único .json (reimportável por "Importar perfis" ou arrastando). */
+  exportImported() {
+    const list = loadImported();
+    if (!list.length) {
+      toast.info("Não há perfis importados para exportar.");
+      return;
+    }
+    const data = list.map((p) => ({ name: p.name, profile: p.profile }));
+    download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "retro-vibe-art-perfis.json");
+    toast.success(list.length > 1 ? `${list.length} perfis exportados` : "1 perfil exportado");
   }
 
   /** Baixa o perfil atual (compatível com o cool-retro-term) e o adiciona aos importados. */
