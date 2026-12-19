@@ -1,3 +1,6 @@
 .ai-jail
 cool-retro-term/
 cool-retro-term-profiles/
+node_modules/
+dist/
+*.tsbuildinfo

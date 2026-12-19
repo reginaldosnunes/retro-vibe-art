@@ -1,0 +1,615 @@
+// Núcleo imperativo: fonte de mídia, loop de renderização, exportação e tela cheia.
+// A UI (React) só lê o snapshot via subscribe/getSnapshot e chama os métodos públicos.
+import { toast } from "sonner";
+
+import { CRTRenderer } from "@/lib/crt/renderer.js";
+import {
+  OUTPUT_DEFAULTS,
+  PROFILE_DEFAULTS,
+  computeState,
+  normalizeProfile,
+  toCrtProfile,
+} from "@/lib/crt/settings.js";
+
+export type Profile = typeof PROFILE_DEFAULTS;
+export type ProfileKey = keyof Profile;
+export type FullscreenRes = "screen" | "output";
+export type OutputOptions = typeof OUTPUT_DEFAULTS & { fullscreenRes: FullscreenRes; loop: boolean };
+export type OutputKey = keyof OutputOptions;
+
+export interface ProfileEntry {
+  id: string;
+  name: string;
+  group: string;
+  profile: Record<string, unknown>;
+}
+
+type SourceEl = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
+interface Source {
+  kind: "image" | "video";
+  el: SourceEl;
+  url?: string;
+  w: number;
+  h: number;
+  name: string;
+  audio?: { ctx: AudioContext; dest: MediaStreamAudioDestinationNode };
+}
+
+export interface EngineState {
+  ready: boolean;
+  profiles: ProfileEntry[];
+  profileId: string | null;
+  params: Profile;
+  output: OutputOptions;
+  animate: boolean;
+  source: { kind: Source["kind"]; name: string; width: number; height: number } | null;
+  playing: boolean;
+  currentTime: number;
+  duration: number;
+  exporting: boolean;
+  progress: number | null;
+  canvasSize: { width: number; height: number };
+  fullscreen: boolean;
+  comparing: boolean;
+  status: { message: string; error: boolean };
+}
+
+const IMPORTED_KEY = "retrovibe.importedProfiles";
+const PREFS_KEY = "retrovibe.prefs";
+const PREF_DEFAULTS = { fullscreenRes: "screen" as FullscreenRes, loop: true };
+const PREF_KEYS = Object.keys(PREF_DEFAULTS) as (keyof typeof PREF_DEFAULTS)[];
+const LOOP_EXPORT_SECONDS = 6;
+const EXPORT_FPS = 30;
+
+function loadPrefs(): typeof PREF_DEFAULTS {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+    return { fullscreenRes: saved.fullscreenRes ?? PREF_DEFAULTS.fullscreenRes, loop: saved.loop ?? PREF_DEFAULTS.loop };
+  } catch {
+    return { ...PREF_DEFAULTS };
+  }
+}
+
+function loadImported(): ProfileEntry[] {
+  try {
+    return JSON.parse(localStorage.getItem(IMPORTED_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export const fmtTime = (s: number) => {
+  if (!Number.isFinite(s)) return "--:--";
+  return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+};
+
+const slug = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "");
+
+function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function makeTestPattern(): Source {
+  const c = document.createElement("canvas");
+  c.width = 1280;
+  c.height = 720;
+  const g = c.getContext("2d")!;
+  const bars = ["#c0c0c0", "#c0c000", "#00c0c0", "#00c000", "#c000c0", "#c00000", "#0000c0"];
+  bars.forEach((col, i) => {
+    g.fillStyle = col;
+    g.fillRect((i * c.width) / 7, 0, c.width / 7 + 1, c.height * 0.62);
+  });
+  const grad = g.createLinearGradient(0, 0, c.width, 0);
+  grad.addColorStop(0, "#000");
+  grad.addColorStop(1, "#fff");
+  g.fillStyle = grad;
+  g.fillRect(0, c.height * 0.62, c.width, c.height * 0.12);
+  g.fillStyle = "#111";
+  g.fillRect(0, c.height * 0.74, c.width, c.height * 0.26);
+  g.fillStyle = "#fff";
+  g.font = "bold 84px monospace";
+  g.textAlign = "center";
+  g.fillText("RETRO VIBE", c.width / 2, c.height * 0.9);
+  g.strokeStyle = "#fff";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(c.width / 2, c.height * 0.31, 150, 0, Math.PI * 2);
+  g.stroke();
+  return { kind: "image", el: c, w: c.width, h: c.height, name: "padrao-de-teste" };
+}
+
+function pickMime() {
+  const candidates = [
+    "video/mp4;codecs=avc1.640028,mp4a.40.2",
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+  return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+}
+
+export class Engine {
+  private state: EngineState = {
+    ready: false,
+    profiles: [],
+    profileId: null,
+    params: { ...PROFILE_DEFAULTS },
+    output: { ...OUTPUT_DEFAULTS, ...loadPrefs() },
+    animate: true,
+    source: null,
+    playing: false,
+    currentTime: 0,
+    duration: 0,
+    exporting: false,
+    progress: null,
+    canvasSize: { width: 0, height: 0 },
+    fullscreen: false,
+    comparing: false,
+    status: { message: "Carregando…", error: false },
+  };
+  private listeners = new Set<() => void>();
+
+  private canvas: HTMLCanvasElement | null = null;
+  private container: HTMLElement | null = null;
+  private renderer: CRTRenderer | null = null;
+  private source: Source | null = null;
+  private initPromise: Promise<void> | null = null;
+  private raf = 0;
+  private dirty = true;
+  private lastTime = -1;
+  private lastTimelineEmit = 0;
+  private videoFrameReady = false;
+  private pauseClock = { wall: 0 };
+
+  // ---------------------------------------------------------------- store
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = () => this.state;
+
+  private set(patch: Partial<EngineState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((l) => l());
+  }
+
+  private setStatus(message: string, error = false) {
+    this.set({ status: { message, error } });
+  }
+
+  private fail(e: unknown, prefix = "") {
+    console.error(e);
+    const msg = prefix + (e instanceof Error ? e.message : String(e));
+    this.setStatus(msg, true);
+    toast.error(msg);
+  }
+
+  // ---------------------------------------------------------------- ciclo de vida
+  /** Liga o motor a um canvas e ao elemento que vai para tela cheia. Retorna a função de limpeza. */
+  attach(canvas: HTMLCanvasElement, container: HTMLElement) {
+    this.container = container;
+    if (this.canvas !== canvas) {
+      this.canvas = canvas;
+      try {
+        this.renderer = new CRTRenderer(canvas);
+      } catch (e) {
+        this.fail(e);
+        return () => {};
+      }
+      this.initPromise = null;
+    }
+    this.initPromise ??= this.init();
+
+    const onFullscreen = () => {
+      this.set({ fullscreen: this.isFullscreen() });
+      this.resizeOutput();
+    };
+    const onResize = () => this.isFullscreen() && this.resizeOutput();
+    document.addEventListener("fullscreenchange", onFullscreen);
+    window.addEventListener("resize", onResize);
+
+    const tick = () => {
+      this.raf = requestAnimationFrame(tick);
+      this.renderFrame(false);
+    };
+    this.raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(this.raf);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      window.removeEventListener("resize", onResize);
+    };
+  }
+
+  private async init() {
+    try {
+      await this.renderer!.loadNoise("assets/allNoise512.png");
+      const builtin: ProfileEntry[] = await (await fetch("profiles/profiles.json")).json();
+      this.set({ profiles: [...builtin, ...loadImported()] });
+      this.selectProfile(this.state.profiles[0].id);
+      this.setSource(makeTestPattern());
+      this.set({ ready: true });
+      this.setStatus("Abra uma foto ou vídeo para começar.");
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  // ---------------------------------------------------------------- perfis e parâmetros
+  selectProfile(id: string) {
+    const p = this.state.profiles.find((x) => x.id === id) ?? this.state.profiles[0];
+    if (!p) return;
+    this.set({ profileId: p.id, params: normalizeProfile(p.profile) });
+    this.renderer?.resetBurnIn();
+    this.dirty = true;
+  }
+
+  resetProfile() {
+    if (this.state.profileId) this.selectProfile(this.state.profileId);
+  }
+
+  setParam<K extends ProfileKey>(key: K, value: Profile[K]) {
+    this.set({ params: { ...this.state.params, [key]: value } });
+    if (key === "burnIn") this.renderer?.resetBurnIn();
+    this.dirty = true;
+  }
+
+  setOutput<K extends OutputKey>(key: K, value: OutputOptions[K]) {
+    const output = { ...this.state.output, [key]: value };
+    this.set({ output });
+    if (key === "outputSize" || key === "fullscreenRes") this.resizeOutput();
+    if (key === "loop" && this.source?.kind === "video") (this.source.el as HTMLVideoElement).loop = !!value;
+    if ((PREF_KEYS as string[]).includes(key)) {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ fullscreenRes: output.fullscreenRes, loop: output.loop }));
+    }
+    this.dirty = true;
+  }
+
+  setAnimate(on: boolean) {
+    this.set({ animate: on });
+    this.dirty = true;
+  }
+
+  setComparing(on: boolean) {
+    if (this.state.comparing === on) return;
+    this.set({ comparing: on });
+    this.dirty = true;
+  }
+
+  importProfiles(data: unknown, fileName: string) {
+    const list = Array.isArray(data) ? data : [data];
+    const imported = loadImported();
+    let lastId: string | null = null;
+    for (const raw of list as Record<string, unknown>[]) {
+      if (!raw || typeof raw !== "object") continue;
+      const obj = (raw.profile && typeof raw.profile === "object" ? raw.profile : raw) as Record<string, unknown>;
+      const name = String(raw.name || obj.name || fileName.replace(/\.json$/i, ""));
+      const entry: ProfileEntry = { id: "imported:" + name, name, group: "Importados", profile: obj };
+      const i = imported.findIndex((x) => x.id === entry.id);
+      if (i >= 0) imported[i] = entry;
+      else imported.push(entry);
+      lastId = entry.id;
+    }
+    if (!lastId) throw new Error("Nenhum perfil válido em " + fileName);
+    localStorage.setItem(IMPORTED_KEY, JSON.stringify(imported));
+    this.set({ profiles: this.state.profiles.filter((p) => p.group !== "Importados").concat(imported) });
+    this.selectProfile(lastId);
+    toast.success(list.length > 1 ? `${list.length} perfis importados` : `Perfil importado: ${lastId.slice(9)}`);
+  }
+
+  /** Baixa o perfil atual (compatível com o cool-retro-term) e o adiciona aos importados. */
+  saveProfile(name: string) {
+    const data = toCrtProfile(this.state.params, name);
+    download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), slug(name) + ".json");
+    this.importProfiles(data, name + ".json");
+  }
+
+  currentProfileName() {
+    return this.state.profiles.find((p) => p.id === this.state.profileId)?.name ?? "Perfil";
+  }
+
+  // ---------------------------------------------------------------- mídia
+  async openFiles(files: File[]) {
+    for (const f of files) {
+      try {
+        await this.openFile(f);
+      } catch (e) {
+        this.fail(e);
+      }
+    }
+  }
+
+  private async openFile(file: File) {
+    const name = file.name.replace(/\.[^.]+$/, "");
+    if (/\.json$/i.test(file.name) || file.type === "application/json") {
+      this.importProfiles(JSON.parse(await file.text()), file.name);
+      return;
+    }
+    const isVideo = file.type.startsWith("video/");
+    if (!isVideo && !file.type.startsWith("image/")) {
+      throw new Error("Tipo de arquivo não suportado: " + (file.type || file.name));
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      if (isVideo) {
+        const v = document.createElement("video");
+        v.src = url;
+        v.loop = this.state.output.loop;
+        v.playsInline = true;
+        v.preload = "auto";
+        await new Promise<void>((ok, fail) => {
+          v.addEventListener("loadeddata", () => ok(), { once: true });
+          v.addEventListener("error", () => fail(new Error("Não foi possível abrir o vídeo (codec não suportado?)")), {
+            once: true,
+          });
+        });
+        this.watchVideo(v);
+        this.setSource({ kind: "video", el: v, url, w: v.videoWidth, h: v.videoHeight, name });
+        this.setStatus(`${file.name} — ${v.videoWidth}×${v.videoHeight}, ${fmtTime(v.duration)}`);
+      } else {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        this.setSource({ kind: "image", el: img, url, w: img.naturalWidth, h: img.naturalHeight, name });
+        this.setStatus(`${file.name} — ${img.naturalWidth}×${img.naturalHeight}`);
+      }
+    } catch (e) {
+      URL.revokeObjectURL(url); // arquivo inválido: não deixa a URL presa na memória
+      throw e;
+    }
+  }
+
+  /** Libera tudo que a mídia anterior ocupava (URL blob, decodificador de vídeo, áudio). */
+  private releaseSource(src: Source | null) {
+    if (!src) return;
+    if (src.kind === "video") {
+      const v = src.el as HTMLVideoElement;
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+      src.audio?.ctx.close();
+    } else if (src.el instanceof HTMLImageElement) {
+      src.el.removeAttribute("src");
+    }
+    if (src.url) URL.revokeObjectURL(src.url);
+  }
+
+  private setSource(src: Source) {
+    this.releaseSource(this.source);
+    this.source = src;
+    const isVideo = src.kind === "video";
+    this.set({
+      source: { kind: src.kind, name: src.name, width: src.w, height: src.h },
+      playing: false,
+      currentTime: 0,
+      duration: isVideo ? (src.el as HTMLVideoElement).duration : 0,
+    });
+    this.resizeOutput();
+    this.renderer!.uploadSource(src.el);
+    this.renderer!.resetBurnIn();
+    this.dirty = true;
+  }
+
+  private watchVideo(v: HTMLVideoElement) {
+    if ("requestVideoFrameCallback" in v) {
+      const cb = () => {
+        if (this.source?.el !== v) return; // vídeo antigo: para de agendar
+        this.videoFrameReady = true;
+        v.requestVideoFrameCallback(cb);
+      };
+      v.requestVideoFrameCallback(cb);
+    } else {
+      (v as HTMLVideoElement).addEventListener("timeupdate", () => (this.videoFrameReady = true));
+    }
+    const syncPlaying = () => this.source?.el === v && this.set({ playing: !v.paused && !v.ended });
+    for (const ev of ["play", "pause", "ended"]) v.addEventListener(ev, syncPlaying);
+    v.addEventListener("seeked", () => {
+      this.videoFrameReady = true;
+      this.renderer?.resetBurnIn();
+    });
+  }
+
+  private get video() {
+    return this.source?.kind === "video" ? (this.source.el as HTMLVideoElement) : null;
+  }
+
+  togglePlay() {
+    const v = this.video;
+    if (!v || this.state.exporting) return;
+    if (v.paused) v.play();
+    else v.pause();
+  }
+
+  seek(fraction: number) {
+    const v = this.video;
+    if (v?.duration) v.currentTime = fraction * v.duration;
+  }
+
+  // ---------------------------------------------------------------- tamanho / tela cheia
+  isFullscreen() {
+    return !!this.container && document.fullscreenElement === this.container;
+  }
+
+  toggleFullscreen() {
+    if (this.state.exporting || !this.container) return;
+    if (this.isFullscreen()) document.exitFullscreen();
+    else this.container.requestFullscreen().catch((e) => this.fail(e, "Tela cheia indisponível: "));
+  }
+
+  private resizeOutput() {
+    if (!this.source || !this.renderer) return;
+    const { w, h } = this.source;
+    const target = this.state.output.outputSize;
+    let scale = target > 0 ? target / Math.min(w, h) : 1;
+    if (this.isFullscreen() && this.state.output.fullscreenRes === "screen" && !this.state.exporting) {
+      // Cabe na tela em pixels físicos: scanlines/pixels nítidos, sem reescala do navegador.
+      const dpr = window.devicePixelRatio || 1;
+      scale = Math.min((window.innerWidth * dpr) / w, (window.innerHeight * dpr) / h);
+    }
+    scale = Math.min(scale, 4096 / Math.max(w, h));
+    const even = (v: number) => Math.max(2, Math.round(v / 2) * 2);
+    const width = even(w * scale);
+    const height = even(h * scale);
+    this.renderer.setSize(width, height);
+    if (width !== this.state.canvasSize.width || height !== this.state.canvasSize.height) {
+      this.set({ canvasSize: { width, height } });
+    }
+    this.dirty = true;
+  }
+
+  // ---------------------------------------------------------------- renderização
+  private currentTime() {
+    const wall = performance.now() / 1000;
+    const animate = this.state.animate || this.state.exporting;
+    const v = this.video;
+    if (v) {
+      if (!v.paused) {
+        this.pauseClock = { wall };
+        return v.currentTime;
+      }
+      return animate ? v.currentTime + (wall - this.pauseClock.wall) : v.currentTime;
+    }
+    if (!animate) return this.lastTime >= 0 ? this.lastTime : 0;
+    return wall;
+  }
+
+  private renderFrame(force: boolean) {
+    const s = this.source;
+    const r = this.renderer;
+    if (!s || !r || !this.canvas) return;
+
+    let newFrame = false;
+    const v = this.video;
+    if (v && this.videoFrameReady && v.readyState >= 2) {
+      r.uploadSource(v);
+      this.videoFrameReady = false;
+      newFrame = true;
+      const now = performance.now();
+      if (now - this.lastTimelineEmit > 100) {
+        this.lastTimelineEmit = now;
+        this.set({ currentTime: v.currentTime, duration: v.duration });
+      }
+    }
+
+    const fps = this.state.output.effectsFps;
+    const t = Math.floor(this.currentTime() * fps) / fps;
+    if (!force && !newFrame && !this.dirty && t === this.lastTime) return;
+    this.lastTime = t;
+    this.dirty = false;
+
+    if (this.state.comparing) {
+      r.renderOriginal();
+      return;
+    }
+    try {
+      const st = computeState(this.state.params, this.state.output, this.canvas.width, this.canvas.height);
+      r.render(st, t, newFrame);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  // ---------------------------------------------------------------- exportação
+  private exportName(ext: string) {
+    return `${slug(this.source!.name)}-${slug(this.currentProfileName())}.${ext}`;
+  }
+
+  exportPng() {
+    const canvas = this.canvas;
+    if (!this.source || !canvas || this.state.exporting) return;
+    this.renderFrame(true);
+    canvas.toBlob((b) => {
+      if (!b) return this.fail(new Error("Falha ao gerar o PNG"));
+      download(b, this.exportName("png"));
+      toast.success(`PNG salvo (${canvas.width}×${canvas.height})`);
+    }, "image/png");
+  }
+
+  private audioTracks(src: Source) {
+    if (!src.audio) {
+      const ctx = new AudioContext();
+      const node = ctx.createMediaElementSource(src.el as HTMLVideoElement);
+      const dest = ctx.createMediaStreamDestination();
+      node.connect(dest);
+      node.connect(ctx.destination);
+      src.audio = { ctx, dest };
+    }
+    src.audio.ctx.resume();
+    return src.audio.dest.stream.getAudioTracks();
+  }
+
+  async exportVideo() {
+    const src = this.source;
+    const canvas = this.canvas;
+    if (!src || !canvas || this.state.exporting) return;
+    if (typeof MediaRecorder === "undefined") return this.fail(new Error("MediaRecorder não suportado neste navegador."));
+
+    const mimeType = pickMime();
+    const stream = canvas.captureStream(EXPORT_FPS);
+    if (src.kind === "video") this.audioTracks(src).forEach((t) => stream.addTrack(t));
+
+    const rec = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: Math.round(canvas.width * canvas.height * EXPORT_FPS * 0.25),
+    });
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const done = new Promise((ok) => (rec.onstop = ok));
+
+    this.set({ exporting: true, progress: 0 });
+    let timer: ReturnType<typeof setInterval> | undefined;
+    try {
+      if (src.kind === "video") {
+        const v = src.el as HTMLVideoElement;
+        v.pause();
+        v.loop = false;
+        v.currentTime = 0;
+        await new Promise((ok) => v.addEventListener("seeked", ok, { once: true }));
+        this.renderer!.resetBurnIn();
+        rec.start(250);
+        await v.play();
+        timer = setInterval(() => {
+          const progress = v.currentTime / v.duration;
+          this.set({ progress });
+          this.setStatus(`Gravando… ${Math.round(progress * 100)}% (mantenha esta aba visível)`);
+        }, 300);
+        await new Promise((ok) => v.addEventListener("ended", ok, { once: true }));
+      } else {
+        const t0 = performance.now();
+        rec.start(250);
+        timer = setInterval(() => {
+          const progress = Math.min(1, (performance.now() - t0) / (LOOP_EXPORT_SECONDS * 1000));
+          this.set({ progress });
+          this.setStatus(`Gravando loop… ${Math.round(progress * 100)}%`);
+        }, 300);
+        await new Promise((ok) => setTimeout(ok, LOOP_EXPORT_SECONDS * 1000));
+      }
+      rec.stop();
+      await done;
+      const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+      download(new Blob(chunks, { type: mimeType.split(";")[0] || "video/webm" }), this.exportName(ext));
+      const msg = `Vídeo exportado (${ext.toUpperCase()}, ${canvas.width}×${canvas.height})`;
+      this.setStatus(msg);
+      toast.success(msg);
+    } catch (e) {
+      this.fail(e, "Falha na exportação: ");
+      if (rec.state !== "inactive") rec.stop();
+    } finally {
+      clearInterval(timer);
+      stream.getVideoTracks().forEach((t) => t.stop());
+      if (src.kind === "video") (src.el as HTMLVideoElement).loop = this.state.output.loop;
+      this.set({ exporting: false, progress: null });
+    }
+  }
+}
+
+export const LOOP_SECONDS = LOOP_EXPORT_SECONDS;
+export const engine = new Engine();

@@ -3,30 +3,41 @@
 Efeitos de monitor CRT do [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) aplicados a **fotos e vídeos**, com preview em tempo real no navegador (WebGL2).
 
 ```bash
-npm run dev          # http://localhost:5173  (ou: node scripts/serve.mjs)
-npm run profiles     # regenera web/profiles/profiles.json
+npm install
+npm run dev          # http://localhost:5173
+npm run build        # gera dist/ (site estático); npm run preview para testar
+npm run profiles     # regenera public/profiles/profiles.json
 ```
 
-Precisa de um navegador com WebGL2 (Chrome, Edge ou Firefox recentes). Não há dependências npm.
+Precisa de um navegador com WebGL2 (Chrome, Edge ou Firefox recentes).
 
 ## Uso
 
 - Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term.
-- Escolha um perfil e ajuste os controles. **Original** (segurar) mostra a imagem sem efeito.
+- Escolha um perfil e ajuste os controles no painel lateral.
+- O painel abre e recolhe pelo botão no topo ou com **Ctrl+B**. Recolhido, mostra só os ícones dos grupos, e clicar num ícone reabre o painel naquele grupo. O estado fica salvo.
+- **Original** (segurar) mostra a imagem sem efeito. **F** ou duplo clique entra em tela cheia. **Espaço** faz play/pause.
 - **Salvar PNG** exporta o frame atual na resolução de saída.
 - **Exportar vídeo** grava o vídeo inteiro com áudio (MP4 ou WebM, conforme o navegador). Para foto, grava um loop animado de 6 s.
-- **Salvar perfil** baixa um JSON compatível com o cool-retro-term.
+- **Salvar** (perfil) baixa um JSON compatível com o cool-retro-term.
 
 ## Estrutura
 
+Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.shadcn.com) (estilo new-york, configurados em `components.json`).
+
 | Caminho | O que é |
 |---|---|
-| `web/js/shaders.js` | Shaders `terminal_static`, `terminal_dynamic`, `terminal_frame` e `burn_in` portados de GLSL 440 (Qt RHI) para GLSL ES 3.00 |
-| `web/js/renderer.js` | Pipeline WebGL2: tela virtual → burn-in / bloom → static → dynamic (+ moldura) |
-| `web/js/settings.js` | Perfis e fórmulas de `ApplicationSettings.qml` / `ShaderTerminal.qml` → uniforms |
-| `web/js/main.js` | Interface, perfis, entrada de mídia e exportação |
-| `web/assets/allNoise512.png` | Textura de ruído original do cool-retro-term |
-| `scripts/build-profiles.mjs` | Extrai os 14 presets do QML e junta com `cool-retro-term-profiles/*.json` |
+| `src/lib/crt/shaders.js` | Shaders `terminal_static`, `terminal_dynamic`, `terminal_frame` e `burn_in` portados de GLSL 440 (Qt RHI) para GLSL ES 3.00 |
+| `src/lib/crt/renderer.js` | Pipeline WebGL2: tela virtual → burn-in / bloom → static → dynamic (+ moldura) |
+| `src/lib/crt/settings.js` | Perfis e fórmulas de `ApplicationSettings.qml` / `ShaderTerminal.qml` → uniforms |
+| `src/engine/engine.ts` | Núcleo sem UI: mídia, loop de renderização, exportação, tela cheia. A UI assina o estado via `useSyncExternalStore` |
+| `src/engine/controls.ts` | Definição dos controles do painel (dados) |
+| `src/components/` | Interface: `app-sidebar`, `preview-toolbar`, `preview`, `status-bar`, `control-row` |
+| `src/components/ui/` | Componentes shadcn (sidebar, slider, select, dialog…) |
+| `public/assets/allNoise512.png` | Textura de ruído original do cool-retro-term |
+| `public/profiles/profiles.json` | Perfis gerados por `scripts/build-profiles.mjs` (14 presets do QML + `cool-retro-term-profiles/*.json`) |
+
+Para adicionar componentes shadcn: `npx shadcn@latest add <componente>`.
 
 ### Diferenças em relação ao terminal
 

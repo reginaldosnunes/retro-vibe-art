@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const qmlPath = join(root, "cool-retro-term/app/qml/ApplicationSettings.qml");
 const downloadedDir = join(root, "cool-retro-term-profiles");
-const outPath = join(root, "web/profiles/profiles.json");
+const outPath = join(root, "public/profiles/profiles.json");
 
 const profiles = [];
 
