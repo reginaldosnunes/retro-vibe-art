@@ -1,6 +1,6 @@
 # Retro Vibe Art
 
-Efeitos de monitor CRT do [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) aplicados a **fotos, vídeos e à câmera ao vivo**, com preview em tempo real no navegador (WebGL2).
+Efeitos de monitor CRT do [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) aplicados a **fotos, vídeos, câmera ao vivo e jogos**, com preview em tempo real no navegador (WebGL2).
 
 ```bash
 npm install
@@ -69,5 +69,7 @@ A exportação de vídeo usa `MediaRecorder` em tempo real. Se a GPU não render
 ## Licença
 
 Os shaders e a textura de ruído vêm do cool-retro-term (© Filippo Scognamiglio, GPL-3.0-or-later). Por isso, este projeto também é GPL-3.0-or-later (texto em [`LICENSE`](LICENSE)). A interface traz o link para este código-fonte e o crédito ao projeto original.
+
+O subtítulo usa a fonte [VT323](https://fonts.google.com/specimen/VT323) (© The VT323 Project Authors, SIL Open Font License 1.1), incluída via `@fontsource/vt323`.
 
 O emulador de NES usa o [jsnes](https://github.com/bfirsh/jsnes) (© Ben Firshman e colaboradores, Apache-2.0, compatível com a GPL-3.0), carregado só quando é usado.

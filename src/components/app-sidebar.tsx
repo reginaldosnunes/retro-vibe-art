@@ -115,7 +115,10 @@ export function AppSidebar() {
               <span className="text-primary drop-shadow-[0_0_6px_var(--primary)]">RETRO</span>VIBE
               <span className="text-muted-foreground ml-1.5 text-[10px] tracking-[0.3em]">ART</span>
             </span>
-            <span className="text-muted-foreground text-[11px]">efeitos CRT do cool-retro-term</span>
+            <span className="font-retro text-primary/75 text-[15px] leading-4 drop-shadow-[0_0_4px_var(--primary)]">
+              &gt; tela de tubo para tudo
+              <span aria-hidden className="motion-safe:animate-blink ml-0.5 inline-block h-[0.8em] w-[0.5em] translate-y-[0.1em] bg-current" />
+            </span>
           </div>
           <a
             href={REPO_URL}
