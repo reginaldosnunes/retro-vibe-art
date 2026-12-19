@@ -35,6 +35,7 @@ export const OUTPUT_DEFAULTS = {
   originalColors: false,  // ignora a conversão para a cor do fósforo
   effectsFps: 20,         // o app atualiza o tempo a cada 3 frames (~20 Hz)
   outputSize: 1080,       // lado menor da saída; 0 = original
+  effectOpacity: 1,       // 1 = só o efeito; 0 = imagem original (mantém curvatura e moldura)
 };
 
 // Aceita perfis de versões antigas (rbgShift, frameName).
@@ -121,6 +122,7 @@ export function computeState(p, o, outW, outH) {
   const bloom = loadBloom ? p.bloom * 2.5 : 0;
   const colors = derivedColors(p);
   const screenDensity = Math.min(outW / vw, outH / vh);
+  const effectOpacity = Math.min(1, Math.max(0, o.effectOpacity ?? 1));
 
   return {
     outW, outH, vw, vh,
@@ -136,6 +138,7 @@ export function computeState(p, o, outW, outH) {
         CRT_DISPLAY_FRAME: frameEnabled ? 1 : 0,
         CRT_CHROMA: p.chromaColor > 0 ? 1 : 0,
         CRT_ORIGINAL_COLORS: o.originalColors ? 1 : 0,
+        CRT_MIX: effectOpacity < 1 ? 1 : 0,
       },
       static: {
         CRT_RGB_SHIFT: p.rgbShift > 0 ? 1 : 0,
@@ -169,6 +172,7 @@ export function computeState(p, o, outW, outH) {
       scaleNoiseSize: [(refW * 0.75) / (512 * TOTAL_FONT_SCALING), (refH * 0.75) / (512 * TOTAL_FONT_SCALING)],
       frameSize,
       bloom,
+      effectOpacity,
     },
     frame: {
       screenCurvature,

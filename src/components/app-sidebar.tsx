@@ -38,6 +38,14 @@ import { useEngine } from "@/engine/use-engine";
 // Controles que mudariam o tamanho do canvas no meio de uma gravação.
 const LOCKED_WHILE_EXPORTING = new Set(["outputSize", "fullscreenRes"]);
 
+const OPACITY_CONTROL: ControlDef = {
+  target: "output",
+  key: "effectOpacity",
+  type: "range",
+  label: "Opacidade do efeito",
+  hint: "Mistura o efeito com a imagem original (curvatura e moldura permanecem)",
+};
+
 function groupProfiles(profiles: ProfileEntry[]) {
   const groups = new Map<string, ProfileEntry[]>();
   for (const p of profiles) {
@@ -179,6 +187,7 @@ export function AppSidebar() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <ControlRow control={OPACITY_CONTROL} state={state} />
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant="outline" size="sm" onClick={() => engine.resetProfile()} title="Descartar ajustes">
                       <RotateCcw /> Restaurar

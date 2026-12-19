@@ -17,6 +17,7 @@ Precisa de um navegador com WebGL2 (Chrome, Edge ou Firefox recentes).
 - Escolha um perfil e ajuste os controles no painel lateral.
 - **Usar a câmera** aplica o efeito ao vivo na webcam. É possível escolher o dispositivo, espelhar e incluir o microfone na gravação. **Gravar/Parar** (ou a tecla **R**) salva o vídeo. O áudio do microfone vai só para o arquivo, nunca para os alto-falantes.
 - O painel abre e recolhe pelo botão no topo ou com **Ctrl+B**. Recolhido, mostra só os ícones dos grupos, e clicar num ícone reabre o painel naquele grupo. O estado fica salvo.
+- **Opacidade do efeito** (abaixo do perfil) mistura o efeito com a imagem original em resolução cheia. Em 0, sobra só a geometria (curvatura e moldura). Vale para preview, PNG e vídeo, e não entra no perfil salvo.
 - **Original** (segurar) mostra a imagem sem efeito. **F** ou duplo clique entra em tela cheia. **Espaço** faz play/pause.
 - **Salvar PNG** exporta o frame atual na resolução de saída.
 - **Exportar vídeo** grava o vídeo inteiro com áudio (MP4 ou WebM, conforme o navegador). Para foto, grava um loop animado de 6 s.

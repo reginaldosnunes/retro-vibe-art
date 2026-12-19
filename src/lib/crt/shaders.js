@@ -272,11 +272,14 @@ uniform float flickering;
 uniform vec2 scaleNoiseSize;
 uniform float frameSize;
 uniform float bloom;
+uniform float effectOpacity; // CRT_MIX: 0 = original, 1 = só o efeito
+uniform float uMirror;
 
 uniform sampler2D noiseSource;
 uniform sampler2D screenBuffer;
 uniform sampler2D burnInSource;
 uniform sampler2D frameSource;
+uniform sampler2D originalSource;
 
 float rgb2grey(vec3 v) { return dot(v, vec3(0.21, 0.72, 0.04)); }
 
@@ -387,6 +390,15 @@ void main() {
     vec3 finalColor = convertWithChroma(txt_color);
     float brightness = mix(1.0, vBrightness, step(0.0, flickering));
     finalColor *= brightness;
+
+#if CRT_MIX == 1
+    // Mistura com a fonte em resolução cheia, nas mesmas coordenadas curvas da tela
+    // (sem imagem fantasma). Fora da tela e na moldura, o efeito permanece.
+    vec2 inside = step(vec2(0.0), staticCoords) - step(vec2(1.0), staticCoords);
+    vec2 origCoords = vec2(mix(staticCoords.x, 1.0 - staticCoords.x, uMirror), staticCoords.y);
+    vec3 original = texture(originalSource, origCoords).rgb;
+    finalColor = mix(finalColor, mix(original, finalColor, effectOpacity), inside.x * inside.y);
+#endif
 
 #if CRT_DISPLAY_FRAME == 1
     finalColor = mix(finalColor, frameColor.rgb, frameColor.a);

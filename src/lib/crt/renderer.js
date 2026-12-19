@@ -195,6 +195,8 @@ export class CRTRenderer {
       this._tex(p, "screenBuffer", 1, T.static.tex);
       this._tex(p, "burnInSource", 2, burnTex);
       this._tex(p, "frameSource", 3, frameTex);
+      this._tex(p, "originalSource", 4, this.sourceTex);
+      gl.uniform1f(p.loc("uMirror"), this.mirror ? 1 : 0);
     });
   }
 
