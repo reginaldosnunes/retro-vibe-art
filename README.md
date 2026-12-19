@@ -1,5 +1,7 @@
 # Retro Vibe Art
 
+**Português** | [English](README.en.md)
+
 Efeitos de monitor CRT do [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) aplicados a **fotos, vídeos, câmera ao vivo e jogos**, com preview em tempo real no navegador (WebGL2).
 
 ```bash
@@ -17,6 +19,7 @@ Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
 
 - Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term. Há mais perfis feitos pela comunidade em [Third-Party Themes](https://github.com/Swordfish90/cool-retro-term/wiki/Third-Party-Themes) (link também no painel, abaixo do perfil).
 - Escolha um perfil e ajuste os controles no painel lateral.
+- A interface está em **português** e **inglês**. O idioma segue o do navegador, e dá para trocar em **PT | EN** no rodapé do painel (a escolha fica salva).
 - **Usar a câmera** aplica o efeito ao vivo na webcam. É possível escolher o dispositivo, espelhar e incluir o microfone na gravação. **Gravar/Parar** (ou a tecla **R**) salva o vídeo. O áudio do microfone vai só para o arquivo, nunca para os alto-falantes.
 - **Jogar (NES)** roda um emulador de NES ([jsnes](https://github.com/bfirsh/jsnes)) como fonte ao vivo. Todos os efeitos, a opacidade, o PNG e a gravação (com o som do jogo) funcionam nele. Abra uma ROM `.nes` pelo botão, pelo "Abrir…" ou arrastando o arquivo. As linhas virtuais vão para 240, uma por linha do console, e a imagem sai em 4:3. Ao desligar, o valor anterior volta.
   - O teclado vai para o jogo só com a tela focada (clique nela): **setas** direcional, **X** A, **Z** B, **Enter** Start, **Shift** Select. **Esc** devolve o teclado ao app. **Espaço** pausa, **R** grava e **F** põe em tela cheia.
@@ -42,6 +45,7 @@ Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.
 | `src/lib/crt/settings.js` | Perfis e fórmulas de `ApplicationSettings.qml` / `ShaderTerminal.qml` → uniforms |
 | `src/engine/engine.ts` | Núcleo sem UI: mídia, loop de renderização, exportação, tela cheia. A UI assina o estado via `useSyncExternalStore` |
 | `src/engine/controls.ts` | Definição dos controles do painel (dados) |
+| `src/i18n/` | Traduções: `pt.ts` (referência), `en.ts` (tipado a partir do português: faltar uma chave quebra o build) e `t()` / `useLang()` |
 | `src/emulators/` | Emuladores atrás de uma interface comum (`EmulatorAdapter` em `types.ts`). `jsnes-adapter.ts` roda o NES. Para testar outra biblioteca, basta um novo adaptador em `index.ts` |
 | `src/components/` | Interface: `app-sidebar`, `preview-toolbar`, `preview`, `status-bar`, `control-row` |
 | `src/components/ui/` | Componentes shadcn (sidebar, slider, select, dialog…) |

@@ -1,4 +1,6 @@
+import { statusText } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export function StatusBar() {
@@ -12,10 +14,10 @@ export function StatusBar() {
           style={{ width: `${Math.round(progress * 100)}%` }}
         />
       )}
-      <span className={cn("truncate", status.error ? "text-destructive" : "text-muted-foreground")}>{status.message}</span>
+      <span className={cn("truncate", status.error ? "text-destructive" : "text-muted-foreground")}>{statusText(status)}</span>
       {source && canvasSize.width > 0 && (
         <span className="text-muted-foreground ml-auto shrink-0 font-mono tabular-nums">
-          saída {canvasSize.width}×{canvasSize.height}
+          {t("status.output", { w: canvasSize.width, h: canvasSize.height })}
         </span>
       )}
     </footer>

@@ -11,6 +11,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { engine, fmtTime, LOOP_SECONDS } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
+import { t } from "@/i18n";
 
 function Tip({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -44,20 +45,20 @@ export function PreviewToolbar() {
 
   return (
     <header className="bg-background/80 flex h-12 shrink-0 items-center gap-2 border-b px-3 backdrop-blur">
-      <Tip label="Abrir/recolher painel (Ctrl+B)">
+      <Tip label={t("toolbar.toggleSidebar")}>
         <SidebarTrigger className="-ml-1" />
       </Tip>
       <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5" />
 
       {isVideo && (
         <div className="flex min-w-0 items-center gap-2">
-          <Tip label={s.playing ? "Pausar (Espaço)" : "Reproduzir (Espaço)"}>
+          <Tip label={s.playing ? t("toolbar.pause") : t("toolbar.play")}>
             <Button variant="ghost" size="icon-sm" onClick={() => engine.togglePlay()} disabled={s.exporting}>
               {s.playing ? <Pause /> : <Play />}
             </Button>
           </Tip>
           {/* O Tooltip sobrescreve data-state do Toggle; por isso o estilo usa aria-pressed. */}
-          <Tip label={s.output.loop ? "Loop ligado" : "Loop desligado"}>
+          <Tip label={s.output.loop ? t("toolbar.loopOn") : t("toolbar.loopOff")}>
             <Toggle
               size="sm"
               variant="outline"
@@ -78,7 +79,7 @@ export function PreviewToolbar() {
             value={[s.duration ? s.currentTime / s.duration : 0]}
             onValueChange={([v]) => engine.seek(v)}
             disabled={s.exporting}
-            aria-label="Posição do vídeo"
+            aria-label={t("toolbar.seek")}
           />
           <span className="text-muted-foreground w-24 shrink-0 font-mono text-xs tabular-nums">
             {fmtTime(s.currentTime)} / {fmtTime(s.duration)}
@@ -88,7 +89,7 @@ export function PreviewToolbar() {
 
       {isEmulator && (
         <div className="flex min-w-0 items-center gap-2">
-          <Tip label={s.playing ? "Pausar o jogo (Espaço)" : "Continuar o jogo (Espaço)"}>
+          <Tip label={s.playing ? t("toolbar.pauseGame") : t("toolbar.resumeGame")}>
             <Button variant="ghost" size="icon-sm" onClick={() => engine.toggleEmulatorPause()}>
               {s.playing ? <Pause /> : <Play />}
             </Button>
@@ -110,7 +111,7 @@ export function PreviewToolbar() {
       {isCamera && (
         <span className="text-destructive flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider">
           <span className="bg-destructive size-2 animate-pulse rounded-full" />
-          {recording ? `REC ${fmtTime(elapsed)}` : "AO VIVO"}
+          {recording ? `REC ${fmtTime(elapsed)}` : t("toolbar.live")}
         </span>
       )}
 
@@ -118,11 +119,11 @@ export function PreviewToolbar() {
         <div className="mr-1 flex items-center gap-2">
           <Switch id="animate" checked={s.animate} onCheckedChange={(v) => engine.setAnimate(v)} />
           <Label htmlFor="animate" className="text-muted-foreground hidden text-xs font-normal sm:flex">
-            Animar
+            {t("toolbar.animate")}
           </Label>
         </div>
 
-        <Tip label="Segure para ver o original">
+        <Tip label={t("toolbar.holdOriginal")}>
           <Button
             variant={s.comparing ? "secondary" : "ghost"}
             size="sm"
@@ -133,11 +134,11 @@ export function PreviewToolbar() {
             disabled={busy}
           >
             <Eye />
-            <span className="hidden lg:inline">Original</span>
+            <span className="hidden lg:inline">{t("toolbar.original")}</span>
           </Button>
         </Tip>
 
-        <Tip label="Tela cheia (F)">
+        <Tip label={t("toolbar.fullscreen")}>
           <Button variant="ghost" size="icon-sm" onClick={() => engine.toggleFullscreen()} disabled={busy}>
             {s.fullscreen ? <Minimize /> : <Maximize />}
           </Button>
@@ -147,10 +148,10 @@ export function PreviewToolbar() {
 
         <Button variant="outline" size="sm" onClick={() => engine.exportPng()} disabled={busy}>
           <ImageDown />
-          <span className="hidden md:inline">Salvar PNG</span>
+          <span className="hidden md:inline">{t("toolbar.savePng")}</span>
         </Button>
         {isLive ? (
-          <Tip label="Gravar / parar (R)">
+          <Tip label={t("toolbar.recordHint")}>
             <Button
               size="sm"
               variant={recording ? "destructive" : "default"}
@@ -159,13 +160,17 @@ export function PreviewToolbar() {
               className="min-w-28"
             >
               {recording ? <Square className="fill-current" /> : <Circle className="fill-current" />}
-              {recording ? `Parar ${fmtTime(elapsed)}` : "Gravar"}
+              {recording ? t("toolbar.stop", { time: fmtTime(elapsed) }) : t("toolbar.record")}
             </Button>
           </Tip>
         ) : (
           <Button size="sm" onClick={() => engine.exportVideo()} disabled={busy}>
             <Film />
-            {s.exporting ? "Gravando…" : isVideo ? "Exportar vídeo" : `Exportar loop (${LOOP_SECONDS}s)`}
+            {s.exporting
+              ? t("toolbar.recording")
+              : isVideo
+                ? t("toolbar.exportVideo")
+                : t("toolbar.exportLoop", { seconds: LOOP_SECONDS })}
           </Button>
         )}
       </div>

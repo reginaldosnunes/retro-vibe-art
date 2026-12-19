@@ -1,8 +1,11 @@
 import { Monitor, Palette, Radio, Settings2, Square, type LucideIcon } from "lucide-react";
 
+import type { MessageKey } from "@/i18n";
+
 import type { OutputKey, ProfileKey } from "./engine";
 
-type Common = { label: string; hint?: string };
+// label/hint/title são chaves de tradução (src/i18n); opções aceitam chave ou texto literal ("720p").
+type Common = { label: MessageKey; hint?: MessageKey };
 type Target = { target: "param"; key: ProfileKey } | { target: "output"; key: OutputKey };
 
 export type ControlDef = Common &
@@ -11,12 +14,12 @@ export type ControlDef = Common &
     | { type: "range"; min?: number; max?: number; step?: number; int?: boolean }
     | { type: "color" }
     | { type: "switch" }
-    | { type: "select"; options: [string, string][]; int?: boolean }
+    | { type: "select"; options: [string, MessageKey | (string & {})][]; int?: boolean }
   );
 
 export interface ControlGroup {
   id: string;
-  title: string;
+  title: MessageKey;
   icon: LucideIcon;
   defaultOpen: boolean;
   controls: ControlDef[];
@@ -28,100 +31,100 @@ const o = (key: OutputKey) => ({ target: "output" as const, key });
 export const CONTROL_GROUPS: ControlGroup[] = [
   {
     id: "color",
-    title: "Cor",
+    title: "group.color",
     icon: Palette,
     defaultOpen: true,
     controls: [
-      { ...p("fontColor"), label: "Fósforo", type: "color" },
-      { ...p("backgroundColor"), label: "Fundo", type: "color" },
-      { ...p("saturationColor"), label: "Saturação", type: "range" },
-      { ...p("chromaColor"), label: "Chroma", type: "range", hint: "Quanto da cor original sobrevive ao fósforo" },
-      { ...p("contrast"), label: "Contraste", type: "range" },
-      { ...p("brightness"), label: "Brilho", type: "range" },
-      { ...o("originalColors"), label: "Cores originais", type: "switch", hint: "Ignora a conversão para a cor do fósforo" },
+      { ...p("fontColor"), label: "ctl.fontColor", type: "color" },
+      { ...p("backgroundColor"), label: "ctl.backgroundColor", type: "color" },
+      { ...p("saturationColor"), label: "ctl.saturationColor", type: "range" },
+      { ...p("chromaColor"), label: "ctl.chromaColor", type: "range", hint: "ctl.chromaColor.hint" },
+      { ...p("contrast"), label: "ctl.contrast", type: "range" },
+      { ...p("brightness"), label: "ctl.brightness", type: "range" },
+      { ...o("originalColors"), label: "ctl.originalColors", type: "switch", hint: "ctl.originalColors.hint" },
     ],
   },
   {
     id: "screen",
-    title: "Tela",
+    title: "group.screen",
     icon: Monitor,
     defaultOpen: true,
     controls: [
       {
         ...p("rasterization"),
-        label: "Rasterização",
+        label: "ctl.rasterization",
         type: "select",
         int: true,
-        options: [["0", "Nenhuma"], ["1", "Scanlines"], ["2", "Pixel"], ["3", "Subpixel"], ["4", "Moderna"]],
+        options: [["0", "ctl.rasterization.0"], ["1", "ctl.rasterization.1"], ["2", "ctl.rasterization.2"], ["3", "ctl.rasterization.3"], ["4", "ctl.rasterization.4"]],
       },
       {
         ...o("virtualLines"),
-        label: "Linhas virtuais",
+        label: "ctl.virtualLines",
         type: "range",
         min: 120,
         max: 1440,
         step: 10,
         int: true,
-        hint: "Resolução da tela simulada; define a densidade das scanlines",
+        hint: "ctl.virtualLines.hint",
       },
-      { ...o("pixelated"), label: "Pixelado", type: "switch" },
-      { ...p("screenCurvature"), label: "Curvatura", type: "range" },
-      { ...p("bloom"), label: "Bloom", type: "range" },
-      { ...p("rgbShift"), label: "Aberração RGB", type: "range" },
-      { ...p("burnIn"), label: "Burn-in", type: "range", hint: "Rastro de fósforo em movimento" },
-      { ...p("ambientLight"), label: "Luz ambiente", type: "range" },
+      { ...o("pixelated"), label: "ctl.pixelated", type: "switch" },
+      { ...p("screenCurvature"), label: "ctl.screenCurvature", type: "range" },
+      { ...p("bloom"), label: "ctl.bloom", type: "range" },
+      { ...p("rgbShift"), label: "ctl.rgbShift", type: "range" },
+      { ...p("burnIn"), label: "ctl.burnIn", type: "range", hint: "ctl.burnIn.hint" },
+      { ...p("ambientLight"), label: "ctl.ambientLight", type: "range" },
     ],
   },
   {
     id: "noise",
-    title: "Ruído e instabilidade",
+    title: "group.noise",
     icon: Radio,
     defaultOpen: true,
     controls: [
-      { ...p("staticNoise"), label: "Ruído estático", type: "range" },
-      { ...p("jitter"), label: "Jitter", type: "range" },
-      { ...p("flickering"), label: "Flicker", type: "range" },
-      { ...p("horizontalSync"), label: "Sync horizontal", type: "range" },
-      { ...p("glowingLine"), label: "Linha de varredura", type: "range" },
+      { ...p("staticNoise"), label: "ctl.staticNoise", type: "range" },
+      { ...p("jitter"), label: "ctl.jitter", type: "range" },
+      { ...p("flickering"), label: "ctl.flickering", type: "range" },
+      { ...p("horizontalSync"), label: "ctl.horizontalSync", type: "range" },
+      { ...p("glowingLine"), label: "ctl.glowingLine", type: "range" },
     ],
   },
   {
     id: "frame",
-    title: "Moldura",
+    title: "group.frame",
     icon: Square,
     defaultOpen: false,
     controls: [
-      { ...p("frameSize"), label: "Tamanho", type: "range" },
-      { ...p("screenRadius"), label: "Raio da tela", type: "range" },
-      { ...p("frameColor"), label: "Cor", type: "color" },
-      { ...p("frameShininess"), label: "Brilho", type: "range" },
+      { ...p("frameSize"), label: "ctl.frameSize", type: "range" },
+      { ...p("screenRadius"), label: "ctl.screenRadius", type: "range" },
+      { ...p("frameColor"), label: "ctl.frameColor", type: "color" },
+      { ...p("frameShininess"), label: "ctl.frameShininess", type: "range" },
     ],
   },
   {
     id: "output",
-    title: "Saída",
+    title: "group.output",
     icon: Settings2,
     defaultOpen: false,
     controls: [
       {
         ...o("outputSize"),
-        label: "Resolução",
+        label: "ctl.outputSize",
         type: "select",
         int: true,
-        options: [["720", "720p"], ["1080", "1080p"], ["1440", "1440p"], ["2160", "2160p"], ["0", "Original"]],
+        options: [["720", "720p"], ["1080", "1080p"], ["1440", "1440p"], ["2160", "2160p"], ["0", "ctl.outputSize.0"]],
       },
       {
         ...o("effectsFps"),
-        label: "Taxa dos efeitos",
+        label: "ctl.effectsFps",
         type: "select",
         int: true,
-        options: [["20", "20 Hz (como no app)"], ["30", "30 Hz"], ["60", "60 Hz"]],
+        options: [["20", "ctl.effectsFps.20"], ["30", "30 Hz"], ["60", "60 Hz"]],
       },
       {
         ...o("fullscreenRes"),
-        label: "Tela cheia",
+        label: "ctl.fullscreenRes",
         type: "select",
-        options: [["screen", "Resolução da tela"], ["output", "Resolução de saída"]],
+        options: [["screen", "ctl.fullscreenRes.screen"], ["output", "ctl.fullscreenRes.output"]],
       },
     ],
   },

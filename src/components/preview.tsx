@@ -5,6 +5,7 @@ import { useEmulatorInput } from "@/components/use-emulator-input";
 import { usePreviewGestures } from "@/components/use-preview-gestures";
 import { engine } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const CURSOR_IDLE_MS = 2500;
@@ -67,7 +68,7 @@ export function Preview() {
 
       {!ready && (
         <div className="text-muted-foreground absolute inset-0 flex items-center justify-center gap-2 text-sm">
-          <Loader2 className="size-4 animate-spin" /> Carregando…
+          <Loader2 className="size-4 animate-spin" /> {t("preview.loading")}
         </div>
       )}
 
@@ -77,11 +78,11 @@ export function Preview() {
           <span className="bg-background/85 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs shadow-lg backdrop-blur">
             {!playing ? (
               <>
-                <Pause className="size-3.5" /> Pausado — Espaço continua
+                <Pause className="size-3.5" /> {t("emu.paused")}
               </>
             ) : (
               <>
-                <Gamepad2 className="text-primary size-3.5" /> Clique na tela para jogar
+                <Gamepad2 className="text-primary size-3.5" /> {t("emu.clickToPlay")}
               </>
             )}
           </span>
@@ -90,7 +91,7 @@ export function Preview() {
 
       {comparing && (
         <span className="bg-background/80 absolute top-6 left-6 rounded-md border px-2 py-1 font-mono text-xs tracking-wider uppercase backdrop-blur">
-          Original
+          {t("toolbar.original")}
         </span>
       )}
 
@@ -104,12 +105,12 @@ export function Preview() {
             {hud.kind === "profile" ? (
               <>
                 <span className="text-sm font-medium">{hud.text}</span>
-                {hud.edge && <span className="text-muted-foreground text-[11px]">fim da lista</span>}
+                {hud.edge && <span className="text-muted-foreground text-[11px]">{t("preview.endOfList")}</span>}
               </>
             ) : (
               <>
                 <span className="text-muted-foreground text-[11px] tracking-wider uppercase">
-                  Opacidade <span className="text-foreground font-mono">{Math.round(hud.value * 100)}%</span>
+                  {t("preview.opacity")} <span className="text-foreground font-mono">{Math.round(hud.value * 100)}%</span>
                 </span>
                 <span className="bg-muted h-1 w-32 overflow-hidden rounded-full">
                   <span className="bg-primary block h-full" style={{ width: `${hud.value * 100}%` }} />
@@ -123,7 +124,7 @@ export function Preview() {
       {dragging && (
         <div className="border-primary bg-background/70 text-primary pointer-events-none absolute inset-3 flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed backdrop-blur-sm">
           <Upload className="size-8" />
-          <span className="text-lg">Solte a foto, o vídeo, o perfil ou a ROM aqui</span>
+          <span className="text-lg">{t("preview.drop")}</span>
         </div>
       )}
     </div>

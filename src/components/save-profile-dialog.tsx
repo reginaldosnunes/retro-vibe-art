@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { engine } from "@/engine/engine";
+import { t } from "@/i18n";
 
 export function SaveProfileDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [name, setName] = useState("");
@@ -34,21 +35,19 @@ export function SaveProfileDialog({ open, onOpenChange }: { open: boolean; onOpe
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Salvar perfil</DialogTitle>
-            <DialogDescription>
-              Baixa um JSON compatível com o cool-retro-term e adiciona o perfil em "Importados".
-            </DialogDescription>
+            <DialogTitle>{t("saveDialog.title")}</DialogTitle>
+            <DialogDescription>{t("saveDialog.description")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor="profile-name">Nome</Label>
+            <Label htmlFor="profile-name">{t("saveDialog.name")}</Label>
             <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t("saveDialog.cancel")}
             </Button>
             <Button type="submit" disabled={!name.trim()}>
-              Salvar
+              {t("saveDialog.save")}
             </Button>
           </DialogFooter>
         </form>

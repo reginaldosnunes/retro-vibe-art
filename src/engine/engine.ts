@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { systemForFile, type EmulatorAdapter, type PadButton } from "@/emulators";
 import type { EmulatorSystem } from "@/emulators/types";
+import { t, type MessageKey, type Vars } from "@/i18n";
 import { CRTRenderer } from "@/lib/crt/renderer.js";
 import {
   OUTPUT_DEFAULTS,
@@ -63,8 +64,14 @@ export interface EngineState {
   canvasSize: { width: number; height: number };
   fullscreen: boolean;
   comparing: boolean;
-  status: { message: string; error: boolean };
+  /** Mensagem traduzível (key + vars) ou texto pronto (erros vindos do navegador). */
+  status: EngineStatus;
 }
+
+export type EngineStatus = { key?: MessageKey; vars?: Vars; text?: string; error: boolean };
+
+/** Texto da mensagem de status no idioma atual. */
+export const statusText = (s: EngineStatus) => (s.key ? t(s.key, s.vars) : (s.text ?? ""));
 
 const IMPORTED_KEY = "retrovibe.importedProfiles";
 const PREFS_KEY = "retrovibe.prefs";
@@ -150,12 +157,12 @@ function cameraErrorMessage(e: unknown) {
   switch ((e as DOMException)?.name) {
     case "NotAllowedError":
     case "SecurityError":
-      return "Permissão negada. Libere o acesso no ícone ao lado do endereço do site e tente de novo.";
+      return t("msg.cameraDenied");
     case "NotFoundError":
     case "OverconstrainedError":
-      return "Nenhum dispositivo encontrado.";
+      return t("msg.deviceNotFound");
     case "NotReadableError":
-      return "O dispositivo está em uso por outro aplicativo.";
+      return t("msg.deviceBusy");
     default:
       return e instanceof Error ? e.message : String(e);
   }
@@ -192,7 +199,7 @@ export class Engine {
     canvasSize: { width: 0, height: 0 },
     fullscreen: false,
     comparing: false,
-    status: { message: "Carregando…", error: false },
+    status: { key: "msg.loading", error: false },
   };
   private listeners = new Set<() => void>();
 
@@ -224,14 +231,19 @@ export class Engine {
     this.listeners.forEach((l) => l());
   }
 
-  private setStatus(message: string, error = false) {
-    this.set({ status: { message, error } });
+  private setStatus(key: MessageKey, vars?: Vars) {
+    this.set({ status: { key, vars, error: false } });
+  }
+
+  /** Texto sem tradução (ex.: nome do arquivo e dimensões). */
+  private setStatusText(text: string, error = false) {
+    this.set({ status: { text, error } });
   }
 
   private fail(e: unknown, prefix = "") {
     console.error(e);
     const msg = prefix + (e instanceof Error ? e.message : String(e));
-    this.setStatus(msg, true);
+    this.setStatusText(msg, true);
     toast.error(msg);
   }
 
@@ -283,7 +295,7 @@ export class Engine {
       this.selectProfile(this.state.profiles[0].id);
       this.setSource(makeTestPattern());
       this.set({ ready: true });
-      this.setStatus("Abra uma foto ou vídeo para começar.");
+      this.setStatus("msg.start");
     } catch (e) {
       this.fail(e);
     }
@@ -365,10 +377,12 @@ export class Engine {
       else imported.push(entry);
       lastId = entry.id;
     }
-    if (!lastId) throw new Error("Nenhum perfil válido em " + fileName);
+    if (!lastId) throw new Error(t("msg.noValidProfile", { file: fileName }));
     this.storeImported(imported);
     this.selectProfile(lastId);
-    toast.success(list.length > 1 ? `${list.length} perfis importados` : `Perfil importado: ${lastId.slice(9)}`);
+    toast.success(
+      list.length > 1 ? t("msg.profilesImported", { count: list.length }) : t("msg.profileImported", { name: lastId.slice(9) }),
+    );
   }
 
   /** Grava os importados no localStorage e atualiza a lista do seletor. */
@@ -398,9 +412,9 @@ export class Engine {
     this.storeImported(list);
     if (nextId) this.selectProfile(nextId);
 
-    toast.success(`Perfil excluído: ${removed.name}`, {
+    toast.success(t("msg.profileDeleted", { name: removed.name }), {
       action: {
-        label: "Desfazer",
+        label: t("msg.undo"),
         onClick: () => {
           const current = loadImported().filter((p) => p.id !== removed.id);
           current.splice(Math.min(index, current.length), 0, removed);
@@ -415,12 +429,12 @@ export class Engine {
   exportImported() {
     const list = loadImported();
     if (!list.length) {
-      toast.info("Não há perfis importados para exportar.");
+      toast.info(t("msg.nothingToExport"));
       return;
     }
     const data = list.map((p) => ({ name: p.name, profile: p.profile }));
     download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "retro-vibe-art-perfis.json");
-    toast.success(list.length > 1 ? `${list.length} perfis exportados` : "1 perfil exportado");
+    toast.success(list.length > 1 ? t("msg.profilesExported", { count: list.length }) : t("msg.profileExported"));
   }
 
   /** Baixa o perfil atual (compatível com o cool-retro-term) e o adiciona aos importados. */
@@ -455,7 +469,7 @@ export class Engine {
     }
     const isVideo = file.type.startsWith("video/");
     if (!isVideo && !file.type.startsWith("image/")) {
-      throw new Error("Tipo de arquivo não suportado: " + (file.type || file.name));
+      throw new Error(t("msg.unsupportedFile", { type: file.type || file.name }));
     }
     const url = URL.createObjectURL(file);
     try {
@@ -467,19 +481,19 @@ export class Engine {
         v.preload = "auto";
         await new Promise<void>((ok, fail) => {
           v.addEventListener("loadeddata", () => ok(), { once: true });
-          v.addEventListener("error", () => fail(new Error("Não foi possível abrir o vídeo (codec não suportado?)")), {
+          v.addEventListener("error", () => fail(new Error(t("msg.videoOpenFailed"))), {
             once: true,
           });
         });
         this.watchVideo(v);
         this.setSource({ kind: "video", el: v, url, w: v.videoWidth, h: v.videoHeight, name });
-        this.setStatus(`${file.name} — ${v.videoWidth}×${v.videoHeight}, ${fmtTime(v.duration)}`);
+        this.setStatusText(`${file.name} — ${v.videoWidth}×${v.videoHeight}, ${fmtTime(v.duration)}`);
       } else {
         const img = new Image();
         img.src = url;
         await img.decode();
         this.setSource({ kind: "image", el: img, url, w: img.naturalWidth, h: img.naturalHeight, name });
-        this.setStatus(`${file.name} — ${img.naturalWidth}×${img.naturalHeight}`);
+        this.setStatusText(`${file.name} — ${img.naturalWidth}×${img.naturalHeight}`);
       }
     } catch (e) {
       URL.revokeObjectURL(url); // arquivo inválido: não deixa a URL presa na memória
@@ -582,13 +596,13 @@ export class Engine {
   /** Carrega uma ROM no emulador do sistema e passa a usá-lo como fonte. */
   private async openRom(file: File, system: EmulatorSystem) {
     if (this.state.exporting) return;
-    this.setStatus(`Carregando o emulador de ${system.name}…`);
+    this.setStatus("msg.emuLoading", { system: system.name });
     const emu = await system.create();
     try {
       await emu.load(new Uint8Array(await file.arrayBuffer()));
     } catch (e) {
       emu.destroy();
-      throw new Error(`ROM inválida ou não suportada (${file.name}): ${e instanceof Error ? e.message : e}`);
+      throw new Error(t("msg.romInvalid", { file: file.name, error: e instanceof Error ? e.message : String(e) }));
     }
     emu.onFrame = () => {
       if (this.source?.emu === emu) this.videoFrameReady = true;
@@ -596,7 +610,7 @@ export class Engine {
     emu.onError = (e) => {
       if (this.source?.emu !== emu) return;
       this.set({ playing: false });
-      this.fail(e, "O emulador parou: ");
+      this.fail(e, t("msg.emuStopped"));
     };
 
     // Uma linha virtual por linha do console: scanlines no lugar certo.
@@ -613,7 +627,7 @@ export class Engine {
     this.set({ output: { ...this.state.output, virtualLines: emu.nativeLines } });
     emu.start();
     this.set({ playing: true });
-    this.setStatus(`${system.name}: ${file.name} — clique na tela para jogar`);
+    this.setStatus("msg.emuReady", { system: system.name, file: file.name });
   }
 
   toggleEmulatorPause() {
@@ -632,7 +646,7 @@ export class Engine {
   closeEmulator() {
     if (!this.emu || this.state.exporting) return;
     this.setSource(makeTestPattern());
-    this.setStatus("Emulador desligado.");
+    this.setStatus("msg.emuOff");
   }
 
   emuButton(button: PadButton, down: boolean, player: 1 | 2 = 1) {
@@ -649,7 +663,7 @@ export class Engine {
     if (this.state.exporting) return;
     const md = navigator.mediaDevices;
     if (!window.isSecureContext || !md?.getUserMedia) {
-      return this.fail(new Error("A câmera só funciona em https:// ou em localhost."));
+      return this.fail(new Error(t("msg.cameraInsecure")));
     }
     // Alguns aparelhos não abrem duas câmeras ao mesmo tempo: solta a atual antes.
     if (this.source?.kind === "camera") this.source.stream?.getTracks().forEach((t) => t.stop());
@@ -659,7 +673,7 @@ export class Engine {
       audio: false,
       video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...(id ? { deviceId: { exact: id } } : {}) },
     });
-    this.setStatus("Abrindo a câmera…");
+    this.setStatus("msg.cameraOpening");
     let stream: MediaStream;
     try {
       stream = await md.getUserMedia(constraints(cameraId));
@@ -683,7 +697,7 @@ export class Engine {
     this.watchVideo(v);
 
     const track = stream.getVideoTracks()[0];
-    const label = track?.label || "Câmera";
+    const label = track?.label || t("camera.default");
     // Resolução pode mudar (ex.: celular girado).
     v.addEventListener("resize", () => {
       const src = this.source;
@@ -696,26 +710,26 @@ export class Engine {
     track?.addEventListener("ended", () => {
       if (this.source?.el !== v) return;
       this.stopRecording?.();
-      toast.error("A câmera foi desconectada.");
+      toast.error(t("msg.cameraDisconnected"));
       this.closeCamera();
     });
 
     this.setSource({ kind: "camera", el: v, stream, w: v.videoWidth, h: v.videoHeight, name: "camera" });
-    this.setStatus(`Câmera: ${label} — ${v.videoWidth}×${v.videoHeight}`);
+    this.setStatus("msg.cameraOn", { label, w: v.videoWidth, h: v.videoHeight });
     await this.refreshCameras(); // os nomes só aparecem depois da permissão
   }
 
   closeCamera() {
     if (this.source?.kind !== "camera" || this.state.exporting) return;
     this.setSource(makeTestPattern());
-    this.setStatus("Câmera desligada.");
+    this.setStatus("msg.cameraOff");
   }
 
   async refreshCameras() {
     const md = navigator.mediaDevices;
     if (!md?.enumerateDevices) return;
     const devices = (await md.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
-    this.set({ cameras: devices.map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Câmera ${i + 1}` })) });
+    this.set({ cameras: devices.map((d, i) => ({ deviceId: d.deviceId, label: d.label || t("camera.numbered", { n: i + 1 }) })) });
   }
 
   /** Fontes ao vivo (câmera/emulador): inicia ou para a gravação. */
@@ -740,7 +754,7 @@ export class Engine {
   toggleFullscreen() {
     if (this.state.exporting || !this.container) return;
     if (this.isFullscreen()) document.exitFullscreen();
-    else this.container.requestFullscreen().catch((e) => this.fail(e, "Tela cheia indisponível: "));
+    else this.container.requestFullscreen().catch((e) => this.fail(e, t("msg.fullscreenUnavailable")));
   }
 
   private resizeOutput() {
@@ -828,9 +842,9 @@ export class Engine {
     if (!this.source || !canvas || this.state.exporting) return;
     this.renderFrame(true);
     canvas.toBlob((b) => {
-      if (!b) return this.fail(new Error("Falha ao gerar o PNG"));
+      if (!b) return this.fail(new Error(t("msg.pngFailed")));
       download(b, this.exportName("png"));
-      toast.success(`PNG salvo (${canvas.width}×${canvas.height})`);
+      toast.success(t("msg.pngSaved", { w: canvas.width, h: canvas.height }));
     }, "image/png");
   }
 
@@ -851,7 +865,7 @@ export class Engine {
     const src = this.source;
     const canvas = this.canvas;
     if (!src || !canvas || this.state.exporting) return;
-    if (typeof MediaRecorder === "undefined") return this.fail(new Error("MediaRecorder não suportado neste navegador."));
+    if (typeof MediaRecorder === "undefined") return this.fail(new Error(t("msg.noMediaRecorder")));
 
     // Marca como ocupado já aqui: o pedido de permissão do microfone é assíncrono
     // e um segundo clique não pode iniciar outra gravação.
@@ -876,7 +890,7 @@ export class Engine {
           mic = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
           mic.getAudioTracks().forEach((t) => stream.addTrack(t));
         } catch (e) {
-          toast.warning("Microfone indisponível: " + cameraErrorMessage(e) + " Gravando sem áudio.");
+          toast.warning(t("msg.micUnavailable", { error: cameraErrorMessage(e) }));
         }
       }
       rec = new MediaRecorder(stream, {
@@ -888,7 +902,7 @@ export class Engine {
       mic?.getTracks().forEach((t) => t.stop());
       if (emuDest) src.emu?.audio?.node.disconnect(emuDest);
       this.set({ exporting: false, progress: null });
-      return this.fail(e, "Falha ao iniciar a gravação: ");
+      return this.fail(e, t("msg.recordStartFailed"));
     }
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -908,14 +922,13 @@ export class Engine {
         timer = setInterval(() => {
           const progress = v.currentTime / v.duration;
           this.set({ progress });
-          this.setStatus(`Gravando… ${Math.round(progress * 100)}% (mantenha esta aba visível)`);
+          this.setStatus("msg.recordingVideo", { percent: Math.round(progress * 100) });
         }, 300);
         await new Promise((ok) => v.addEventListener("ended", ok, { once: true }));
       } else if (src.kind === "camera" || src.kind === "emulator") {
         rec.start(250);
         this.set({ progress: null, recordingSince: performance.now() });
-        const what = src.kind === "camera" ? "a câmera" : "o jogo";
-        this.setStatus(`Gravando ${what}… (R ou o botão Parar para encerrar)`);
+        this.setStatus(src.kind === "camera" ? "msg.recordingCamera" : "msg.recordingGame");
         await new Promise<void>((ok) => (this.stopRecording = ok));
       } else {
         const t0 = performance.now();
@@ -923,7 +936,7 @@ export class Engine {
         timer = setInterval(() => {
           const progress = Math.min(1, (performance.now() - t0) / (LOOP_EXPORT_SECONDS * 1000));
           this.set({ progress });
-          this.setStatus(`Gravando loop… ${Math.round(progress * 100)}%`);
+          this.setStatus("msg.recordingLoop", { percent: Math.round(progress * 100) });
         }, 300);
         await new Promise((ok) => setTimeout(ok, LOOP_EXPORT_SECONDS * 1000));
       }
@@ -931,11 +944,11 @@ export class Engine {
       await done;
       const ext = mimeType.includes("mp4") ? "mp4" : "webm";
       download(new Blob(chunks, { type: mimeType.split(";")[0] || "video/webm" }), this.exportName(ext));
-      const msg = `Vídeo exportado (${ext.toUpperCase()}, ${canvas.width}×${canvas.height})`;
-      this.setStatus(msg);
-      toast.success(msg);
+      const vars = { format: ext.toUpperCase(), w: canvas.width, h: canvas.height };
+      this.setStatus("msg.videoExported", vars);
+      toast.success(t("msg.videoExported", vars));
     } catch (e) {
-      this.fail(e, "Falha na exportação: ");
+      this.fail(e, t("msg.exportFailed"));
       if (rec.state !== "inactive") rec.stop();
     } finally {
       clearInterval(timer);

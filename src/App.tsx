@@ -7,6 +7,7 @@ import { StatusBar } from "@/components/status-bar";
 import { SIDEBAR_COOKIE_NAME, SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { engine } from "@/engine/engine";
+import { useLang } from "@/i18n";
 
 // Estado aberto/recolhido do painel, salvo em cookie pelo SidebarProvider.
 const sidebarDefaultOpen = !document.cookie.includes(`${SIDEBAR_COOKIE_NAME}=false`);
@@ -54,6 +55,8 @@ function useShortcuts() {
 
 export default function App() {
   useShortcuts();
+  // Re-renderiza a árvore inteira ao trocar de idioma (nenhum componente é memoizado).
+  useLang();
 
   return (
     <SidebarProvider defaultOpen={sidebarDefaultOpen} className="h-svh overflow-hidden">

@@ -6,6 +6,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { engine, type EngineState, type OutputKey, type ProfileKey } from "@/engine/engine";
 import type { ControlDef } from "@/engine/controls";
+import { hasKey, t } from "@/i18n";
 
 function readValue(state: EngineState, c: ControlDef): unknown {
   return c.target === "param" ? state.params[c.key as ProfileKey] : state.output[c.key as OutputKey];
@@ -21,8 +22,8 @@ export function ControlRow({ control: c, state, disabled }: { control: ControlDe
   const value = readValue(state, c);
 
   const label = (
-    <Label htmlFor={id} className="text-muted-foreground text-xs font-normal" title={c.hint}>
-      {c.label}
+    <Label htmlFor={id} className="text-muted-foreground text-xs font-normal" title={c.hint && t(c.hint)}>
+      {t(c.label)}
     </Label>
   );
 
@@ -57,7 +58,7 @@ export function ControlRow({ control: c, state, disabled }: { control: ControlDe
         {label}
         <label
           className="border-input dark:bg-input/30 hover:bg-input/50 flex h-7 cursor-pointer items-center gap-2 rounded-md border px-2 transition-colors"
-          title={c.hint}
+          title={c.hint && t(c.hint)}
         >
           <span className="size-4 rounded-sm border border-white/20" style={{ background: color }} />
           <span className="font-mono text-[11px] uppercase">{color}</span>
@@ -97,7 +98,7 @@ export function ControlRow({ control: c, state, disabled }: { control: ControlDe
         <SelectContent>
           {c.options.map(([v, l]) => (
             <SelectItem key={v} value={v}>
-              {l}
+              {hasKey(l) ? t(l) : l}
             </SelectItem>
           ))}
         </SelectContent>

@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { engine } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
+import { t } from "@/i18n";
 
 // Valor do Select para "câmera padrão do sistema" (Radix não aceita value vazio).
 const DEFAULT_CAMERA = "__default__";
@@ -24,11 +25,11 @@ export function CameraControls() {
         onValueChange={(v) => engine.setOutput("cameraId", v === DEFAULT_CAMERA ? "" : v)}
         disabled={exporting}
       >
-        <SelectTrigger size="sm" className="w-full" aria-label="Dispositivo de câmera">
+        <SelectTrigger size="sm" className="w-full" aria-label={t("camera.device")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={DEFAULT_CAMERA}>Câmera padrão</SelectItem>
+          <SelectItem value={DEFAULT_CAMERA}>{t("camera.default")}</SelectItem>
           {cameras.map((c) => (
             <SelectItem key={c.deviceId} value={c.deviceId}>
               {c.label}
@@ -39,7 +40,7 @@ export function CameraControls() {
 
       <div className="flex items-center justify-between py-0.5">
         <Label htmlFor={mirrorId} className="text-muted-foreground text-xs font-normal">
-          Espelhar
+          {t("camera.mirror")}
         </Label>
         <Switch id={mirrorId} checked={output.cameraMirror} onCheckedChange={(v) => engine.setOutput("cameraMirror", v)} />
       </div>
@@ -47,9 +48,9 @@ export function CameraControls() {
         <Label
           htmlFor={micId}
           className="text-muted-foreground text-xs font-normal"
-          title="O áudio vai só para o arquivo gravado, não para os alto-falantes"
+          title={t("camera.micHint")}
         >
-          Microfone na gravação
+          {t("camera.mic")}
         </Label>
         <Switch
           id={micId}
@@ -60,7 +61,7 @@ export function CameraControls() {
       </div>
 
       <Button variant="outline" size="sm" onClick={() => engine.closeCamera()} disabled={exporting}>
-        <CameraOff /> Desligar câmera
+        <CameraOff /> {t("camera.off")}
       </Button>
     </div>
   );

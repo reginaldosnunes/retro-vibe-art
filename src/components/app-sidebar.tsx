@@ -12,6 +12,7 @@ import {
 
 import { CameraControls } from "@/components/camera-controls";
 import { EmulatorControls } from "@/components/emulator-controls";
+import { LanguageSwitch } from "@/components/language-switch";
 import { GithubIcon } from "@/components/github-icon";
 import { ControlRow } from "@/components/control-row";
 import { SaveProfileDialog } from "@/components/save-profile-dialog";
@@ -54,6 +55,7 @@ import { CONTROL_GROUPS, type ControlDef } from "@/engine/controls";
 import { engine, type ProfileEntry } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
 import { ROM_ACCEPT, SYSTEMS } from "@/emulators";
+import { hasKey, t } from "@/i18n";
 import { COMMUNITY_THEMES_URL, REPO_URL, UPSTREAM_URL } from "@/lib/links";
 
 // Controles que mudariam o tamanho do canvas no meio de uma gravação.
@@ -63,8 +65,14 @@ const OPACITY_CONTROL: ControlDef = {
   target: "output",
   key: "effectOpacity",
   type: "range",
-  label: "Opacidade do efeito",
-  hint: "Mistura o efeito com a imagem original (curvatura e moldura permanecem)",
+  label: "profile.opacity",
+  hint: "profile.opacityHint",
+};
+
+/** Nome exibido de um grupo de perfis (os ids salvos seguem em português). */
+const groupLabel = (group: string) => {
+  const key = `profileGroup.${group}`;
+  return hasKey(key) ? t(key) : group;
 };
 
 function groupProfiles(profiles: ProfileEntry[]) {
@@ -116,7 +124,7 @@ export function AppSidebar() {
               <span className="text-muted-foreground ml-1.5 text-[10px] tracking-[0.3em]">ART</span>
             </span>
             <span className="font-retro text-primary/75 text-[15px] leading-4 drop-shadow-[0_0_4px_var(--primary)]">
-              &gt; tela de tubo para tudo
+              {t("app.tagline")}
               <span aria-hidden className="motion-safe:animate-blink ml-0.5 inline-block h-[0.8em] w-[0.5em] translate-y-[0.1em] bg-current" />
             </span>
           </div>
@@ -124,8 +132,8 @@ export function AppSidebar() {
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            title="Código-fonte no GitHub"
-            aria-label="Código-fonte no GitHub"
+            title={t("app.sourceCode")}
+            aria-label={t("app.sourceCode")}
             className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:ring-ring/50 ml-auto rounded-md p-1.5 transition-colors outline-none focus-visible:ring-[3px] group-data-[collapsible=icon]:hidden"
           >
             <GithubIcon className="size-4" />
@@ -143,25 +151,25 @@ export function AppSidebar() {
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    tooltip="Abrir foto, vídeo ou perfil"
+                    tooltip={t("source.open")}
                     disabled={state.exporting}
                     onClick={() => fileRef.current?.click()}
                     className="border-sidebar-border h-10 border border-dashed group-data-[collapsible=icon]:border-0"
                   >
                     <FolderOpen />
-                    <span>Abrir foto, vídeo ou perfil…</span>
+                    <span>{t("source.openEllipsis")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    tooltip={cameraOn ? "Câmera ligada" : "Usar a câmera"}
+                    tooltip={cameraOn ? t("source.cameraOn") : t("source.useCamera")}
                     isActive={cameraOn}
                     disabled={state.exporting || !state.ready}
                     onClick={() => (cameraOn ? setOpen(true) : engine.openCamera())}
                     className="h-9 data-[active=true]:text-primary"
                   >
                     <Camera />
-                    <span>{cameraOn ? "Câmera ligada" : "Usar a câmera"}</span>
+                    <span>{cameraOn ? t("source.cameraOn") : t("source.useCamera")}</span>
                     {cameraOn && <span className="bg-destructive ml-auto size-2 animate-pulse rounded-full" />}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -170,14 +178,14 @@ export function AppSidebar() {
               <SidebarMenu className="mt-1">
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    tooltip={emulatorOn ? "Emulador ligado" : `Jogar no emulador (${systemNames})`}
+                    tooltip={emulatorOn ? t("source.emulatorOn") : t("source.playTooltip", { systems: systemNames })}
                     isActive={emulatorOn}
                     disabled={state.exporting || !state.ready}
                     onClick={() => (emulatorOn ? setOpen(true) : romRef.current?.click())}
                     className="h-9 data-[active=true]:text-primary"
                   >
                     <Gamepad2 />
-                    <span>{emulatorOn ? "Emulador ligado" : `Jogar (${systemNames})…`}</span>
+                    <span>{emulatorOn ? t("source.emulatorOn") : t("source.play", { systems: systemNames })}</span>
                     {emulatorOn && <span className="bg-primary ml-auto size-2 rounded-full" />}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -209,16 +217,16 @@ export function AppSidebar() {
               <SidebarGroup className="py-0">
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    <SidebarMenuButton tooltip={`Perfil: ${profileName}`} onClick={() => setOpen(true)}>
+                    <SidebarMenuButton tooltip={t("profile.tooltip", { name: profileName })} onClick={() => setOpen(true)}>
                       <SlidersHorizontal />
-                      <span>Perfil</span>
+                      <span>{t("profile.section")}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </SidebarMenu>
               </SidebarGroup>
             ) : (
               <SidebarGroup>
-                <SidebarGroupLabel className="tracking-wider uppercase">Perfil</SidebarGroupLabel>
+                <SidebarGroupLabel className="tracking-wider uppercase">{t("profile.section")}</SidebarGroupLabel>
                 <SidebarGroupContent className="grid gap-2 px-2">
                   <Select
                     value={state.profileId ?? undefined}
@@ -227,7 +235,7 @@ export function AppSidebar() {
                   >
                     <SelectTrigger
                       className="w-full"
-                      title="↑/↓ troca o perfil · Enter abre a lista"
+                      title={t("profile.selectHint")}
                       onKeyDown={(e) => {
                         // preventDefault impede o Radix de abrir a lista (ele ignora eventos já tratados).
                         if (e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
@@ -235,12 +243,12 @@ export function AppSidebar() {
                         engine.stepProfile(e.key === "ArrowDown" ? 1 : -1);
                       }}
                     >
-                      <SelectValue placeholder="Carregando perfis…" />
+                      <SelectValue placeholder={t("profile.loading")} />
                     </SelectTrigger>
                     <SelectContent className="max-h-96">
                       {groupProfiles(state.profiles).map(([group, items]) => (
                         <SelectGroup key={group}>
-                          <SelectLabel>{group}</SelectLabel>
+                          <SelectLabel>{groupLabel(group)}</SelectLabel>
                           {items.map((p) => (
                             <SelectItem key={p.id} value={p.id}>
                               {p.name}
@@ -252,34 +260,38 @@ export function AppSidebar() {
                   </Select>
                   <ControlRow control={OPACITY_CONTROL} state={state} />
                   <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
-                    <Button variant="outline" size="sm" onClick={() => engine.resetProfile()} title="Descartar ajustes">
-                      <RotateCcw /> Restaurar
+                    <Button variant="outline" size="sm" onClick={() => engine.resetProfile()} title={t("profile.restoreHint")}>
+                      <RotateCcw /> {t("profile.restore")}
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setSaveOpen(true)} title="Baixar perfil .json">
-                      <Save /> Salvar
+                    <Button variant="outline" size="sm" onClick={() => setSaveOpen(true)} title={t("profile.saveHint")}>
+                      <Save /> {t("profile.save")}
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="px-2" aria-label="Gerenciar perfis importados" title="Gerenciar perfis importados">
+                        <Button variant="outline" size="sm" className="px-2" aria-label={t("profile.manage")} title={t("profile.manage")}>
                           <Ellipsis />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-60">
-                        <DropdownMenuLabel>Perfis importados ({importedCount}) · ficam neste navegador</DropdownMenuLabel>
+                        <DropdownMenuLabel>{t("profile.importedHeader", { count: importedCount })}</DropdownMenuLabel>
                         <DropdownMenuItem
                           variant="destructive"
                           disabled={!currentImported || state.exporting}
                           onSelect={() => state.profileId && engine.deleteImported(state.profileId)}
                         >
                           <Trash2 />
-                          {currentImported ? <span className="truncate">Excluir “{profileName}”</span> : "Excluir (só importados)"}
+                          {currentImported ? (
+                            <span className="truncate">{t("profile.delete", { name: profileName })}</span>
+                          ) : (
+                            t("profile.deleteOnlyImported")
+                          )}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem disabled={!importedCount} onSelect={() => engine.exportImported()}>
-                          <Download /> Exportar todos (.json)
+                          <Download /> {t("profile.exportAll")}
                         </DropdownMenuItem>
                         <DropdownMenuItem disabled={state.exporting} onSelect={() => importRef.current?.click()}>
-                          <Upload /> Importar perfis…
+                          <Upload /> {t("profile.import")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -298,10 +310,10 @@ export function AppSidebar() {
                     href={COMMUNITY_THEMES_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="Baixe o .json de um tema e abra ou arraste aqui (vai para Importados)"
+                    title={t("profile.communityHint")}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 self-start rounded-sm text-[11px] underline-offset-2 outline-none hover:underline focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                   >
-                    Mais perfis da comunidade <ExternalLink className="size-3" />
+                    {t("profile.community")} <ExternalLink className="size-3" />
                   </a>
                 </SidebarGroupContent>
               </SidebarGroup>
@@ -315,9 +327,9 @@ export function AppSidebar() {
                 <SidebarGroup key={g.id} className="py-0">
                   <SidebarMenu>
                     <SidebarMenuItem>
-                      <SidebarMenuButton tooltip={g.title} onClick={() => expandTo(g.id)}>
+                      <SidebarMenuButton tooltip={t(g.title)} onClick={() => expandTo(g.id)}>
                         <g.icon />
-                        <span>{g.title}</span>
+                        <span>{t(g.title)}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   </SidebarMenu>
@@ -336,7 +348,7 @@ export function AppSidebar() {
                     >
                       <CollapsibleTrigger>
                         <g.icon className="mr-2" />
-                        {g.title}
+                        {t(g.title)}
                         <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
                       </CollapsibleTrigger>
                     </SidebarGroupLabel>
@@ -356,18 +368,17 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-        <p className="text-muted-foreground px-2 text-[11px]">
-          Ctrl+B painel · F tela cheia · Espaço play/pausa · R grava (câmera/jogo)
-        </p>
+        <p className="text-muted-foreground px-2 text-[11px]">{t("footer.shortcuts")}</p>
         <p className="text-muted-foreground px-2 text-[11px] [&_a]:underline-offset-2 [&_a:hover]:text-foreground [&_a:hover]:underline">
           <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-            Código-fonte
+            {t("footer.source")}
           </a>{" "}
-          (GPL-3.0) · baseado no{" "}
+          {t("footer.basedOn")}{" "}
           <a href={UPSTREAM_URL} target="_blank" rel="noopener noreferrer">
             cool-retro-term
           </a>
         </p>
+        <LanguageSwitch className="px-1" />
       </SidebarFooter>
       <SidebarRail />
       <SaveProfileDialog open={saveOpen} onOpenChange={setSaveOpen} />
