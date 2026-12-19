@@ -492,7 +492,7 @@
   {
     "id": "downloaded:apple-ii-blue-text",
     "name": "Apple II Blue Text",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0.0154,
@@ -524,7 +524,7 @@
   {
     "id": "downloaded:apple-ii-green-text",
     "name": "Apple II Green Text",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0.0154,
@@ -556,7 +556,7 @@
   {
     "id": "downloaded:apple-ii-purple-text",
     "name": "Apple II Purple Text",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0.0154,
@@ -588,7 +588,7 @@
   {
     "id": "downloaded:clean",
     "name": "Clean",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0,
@@ -618,7 +618,7 @@
   {
     "id": "downloaded:comodore64-default",
     "name": "Commodore 64 - Default",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "backgroundColor": "#36209b",
@@ -648,7 +648,7 @@
   {
     "id": "downloaded:comodore64-white",
     "name": "Commodor 64 - White",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "backgroundColor": "#36209b",
@@ -678,7 +678,7 @@
   {
     "id": "downloaded:kindle",
     "name": "Kindle",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0,
@@ -708,7 +708,7 @@
   {
     "id": "downloaded:matrix",
     "name": "The Matrix has you...",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "backgroundColor": "#020000",
       "fontColor": "#5efaac",
@@ -738,7 +738,7 @@
   {
     "id": "downloaded:mu-th-ur",
     "name": "MU/TH/UR",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0.15,
@@ -770,7 +770,7 @@
   {
     "id": "downloaded:night-owl",
     "name": "Night Owl (Dark)",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "backgroundColor": "#011627",
       "fontColor": "#729fcf",
@@ -802,7 +802,7 @@
   {
     "id": "downloaded:terminal-vision",
     "name": "Terminator Vision",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "backgroundColor": "#FF0000",
       "fontColor": "#FFFFFF",
@@ -834,7 +834,7 @@
   {
     "id": "downloaded:toucan",
     "name": "Toucan",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0.15,
@@ -866,7 +866,7 @@
   {
     "id": "downloaded:vertigo",
     "name": "vertigo",
-    "group": "Baixados",
+    "group": "Comunidade",
     "profile": {
       "version": 2,
       "ambientLight": 0.16,

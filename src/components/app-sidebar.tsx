@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Camera, ChevronRight, FolderOpen, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
+import { Camera, ChevronRight, ExternalLink, FolderOpen, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
 import { CameraControls } from "@/components/camera-controls";
 import { GithubIcon } from "@/components/github-icon";
@@ -35,7 +35,7 @@ import {
 import { CONTROL_GROUPS, type ControlDef } from "@/engine/controls";
 import { engine, type ProfileEntry } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
-import { REPO_URL, UPSTREAM_URL } from "@/lib/links";
+import { COMMUNITY_THEMES_URL, REPO_URL, UPSTREAM_URL } from "@/lib/links";
 
 // Controles que mudariam o tamanho do canvas no meio de uma gravação.
 const LOCKED_WHILE_EXPORTING = new Set(["outputSize", "fullscreenRes"]);
@@ -206,6 +206,15 @@ export function AppSidebar() {
                       <Save /> Salvar
                     </Button>
                   </div>
+                  <a
+                    href={COMMUNITY_THEMES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Baixe o .json de um tema e abra ou arraste aqui (vai para Importados)"
+                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 self-start rounded-sm text-[11px] underline-offset-2 outline-none hover:underline focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                  >
+                    Mais perfis da comunidade <ExternalLink className="size-3" />
+                  </a>
                 </SidebarGroupContent>
               </SidebarGroup>
             )}

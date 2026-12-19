@@ -1,6 +1,7 @@
-// Gera web/profiles/profiles.json a partir de:
+// Gera public/profiles/profiles.json a partir de:
 //  - presets embutidos no cool-retro-term (app/qml/ApplicationSettings.qml)
-//  - perfis JSON baixados (cool-retro-term-profiles/*.json)
+//  - perfis da comunidade (cool-retro-term-profiles/*.json), baixados de
+//    https://github.com/Swordfish90/cool-retro-term/wiki/Third-Party-Themes
 // Uso: node scripts/build-profiles.mjs
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
@@ -20,11 +21,11 @@ for (const m of qml.matchAll(re)) {
   profiles.push({ id: "builtin:" + m[1], name: m[1], group: "cool-retro-term", profile: JSON.parse(m[2]) });
 }
 
-// --- Baixados
+// --- Comunidade (Third-Party Themes da wiki do cool-retro-term)
 for (const file of readdirSync(downloadedDir).filter((f) => f.endsWith(".json")).sort()) {
   const data = JSON.parse(readFileSync(join(downloadedDir, file), "utf8"));
   const name = data.name || basename(file, ".json");
-  profiles.push({ id: "downloaded:" + basename(file, ".json"), name, group: "Baixados", profile: data });
+  profiles.push({ id: "downloaded:" + basename(file, ".json"), name, group: "Comunidade", profile: data });
 }
 
 mkdirSync(dirname(outPath), { recursive: true });

@@ -15,7 +15,7 @@ Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
 
 ## Uso
 
-- Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term.
+- Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term. Há mais perfis feitos pela comunidade em [Third-Party Themes](https://github.com/Swordfish90/cool-retro-term/wiki/Third-Party-Themes) (link também no painel, abaixo do perfil).
 - Escolha um perfil e ajuste os controles no painel lateral.
 - **Usar a câmera** aplica o efeito ao vivo na webcam. É possível escolher o dispositivo, espelhar e incluir o microfone na gravação. **Gravar/Parar** (ou a tecla **R**) salva o vídeo. O áudio do microfone vai só para o arquivo, nunca para os alto-falantes.
 - O painel abre e recolhe pelo botão no topo ou com **Ctrl+B**. Recolhido, mostra só os ícones dos grupos, e clicar num ícone reabre o painel naquele grupo. O estado fica salvo.
@@ -40,7 +40,7 @@ Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.
 | `src/components/` | Interface: `app-sidebar`, `preview-toolbar`, `preview`, `status-bar`, `control-row` |
 | `src/components/ui/` | Componentes shadcn (sidebar, slider, select, dialog…) |
 | `public/assets/allNoise512.png` | Textura de ruído original do cool-retro-term |
-| `public/profiles/profiles.json` | Perfis gerados por `scripts/build-profiles.mjs` (14 presets do QML + `cool-retro-term-profiles/*.json`) |
+| `public/profiles/profiles.json` | Perfis gerados por `scripts/build-profiles.mjs` (14 presets do QML + 13 da comunidade, em `cool-retro-term-profiles/*.json`) |
 
 Para adicionar componentes shadcn: `npx shadcn@latest add <componente>`.
 
