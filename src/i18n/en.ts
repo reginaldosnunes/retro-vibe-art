@@ -98,6 +98,13 @@ export const en: Record<MessageKey, string> = {
   "ctl.fullscreenRes.output": "Output resolution",
 
   // camera
+  "logo.show": "Corner logo",
+  "logo.hint": "TV station logo in the top-right corner, inside the signal (gets the effects and is exported)",
+  "logo.change": "Change logo…",
+  "logo.reset": "Back to the default logo",
+  "logo.changed": "Logo changed",
+  "logo.tooLarge": "Image too large for the logo (max {max})",
+  "logo.notImage": "The logo must be an image (a transparent PNG works best)",
   "camera.device": "Camera device",
   "camera.default": "Default camera",
   "camera.numbered": "Camera {n}",

@@ -97,6 +97,13 @@ export const pt = {
   "ctl.fullscreenRes.output": "Resolução de saída",
 
   // câmera
+  "logo.show": "Logo no canto",
+  "logo.hint": "Logo de emissora no canto superior direito, dentro do sinal (recebe os efeitos e sai na exportação)",
+  "logo.change": "Trocar logo…",
+  "logo.reset": "Voltar à logo padrão",
+  "logo.changed": "Logo trocada",
+  "logo.tooLarge": "Imagem grande demais para a logo (máx. {max})",
+  "logo.notImage": "A logo precisa ser uma imagem (PNG com transparência fica melhor)",
   "camera.device": "Dispositivo de câmera",
   "camera.default": "Câmera padrão",
   "camera.numbered": "Câmera {n}",
