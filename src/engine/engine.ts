@@ -14,7 +14,7 @@ import {
 export type Profile = typeof PROFILE_DEFAULTS;
 export type ProfileKey = keyof Profile;
 export type FullscreenRes = "screen" | "output";
-export type OutputOptions = typeof OUTPUT_DEFAULTS & { fullscreenRes: FullscreenRes; loop: boolean };
+export type OutputOptions = typeof OUTPUT_DEFAULTS & typeof PREF_DEFAULTS;
 export type OutputKey = keyof OutputOptions;
 
 export interface ProfileEntry {
@@ -26,13 +26,19 @@ export interface ProfileEntry {
 
 type SourceEl = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
 interface Source {
-  kind: "image" | "video";
+  kind: "image" | "video" | "camera";
   el: SourceEl;
   url?: string;
   w: number;
   h: number;
   name: string;
   audio?: { ctx: AudioContext; dest: MediaStreamAudioDestinationNode };
+  stream?: MediaStream; // câmera
+}
+
+export interface CameraDevice {
+  deviceId: string;
+  label: string;
 }
 
 export interface EngineState {
@@ -43,6 +49,9 @@ export interface EngineState {
   output: OutputOptions;
   animate: boolean;
   source: { kind: Source["kind"]; name: string; width: number; height: number } | null;
+  cameras: CameraDevice[];
+  /** Início da gravação da câmera (performance.now), para o contador. */
+  recordingSince: number | null;
   playing: boolean;
   currentTime: number;
   duration: number;
@@ -56,7 +65,14 @@ export interface EngineState {
 
 const IMPORTED_KEY = "retrovibe.importedProfiles";
 const PREFS_KEY = "retrovibe.prefs";
-const PREF_DEFAULTS = { fullscreenRes: "screen" as FullscreenRes, loop: true };
+// Preferências de uso (não fazem parte do perfil), lembradas entre sessões.
+const PREF_DEFAULTS = {
+  fullscreenRes: "screen" as FullscreenRes,
+  loop: true,
+  cameraId: "",          // "" = câmera padrão do sistema
+  cameraMirror: true,    // espelhar a câmera (como um espelho/selfie)
+  cameraMic: false,      // incluir o microfone na gravação da câmera
+};
 const PREF_KEYS = Object.keys(PREF_DEFAULTS) as (keyof typeof PREF_DEFAULTS)[];
 const LOOP_EXPORT_SECONDS = 6;
 const EXPORT_FPS = 30;
@@ -64,7 +80,11 @@ const EXPORT_FPS = 30;
 function loadPrefs(): typeof PREF_DEFAULTS {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
-    return { fullscreenRes: saved.fullscreenRes ?? PREF_DEFAULTS.fullscreenRes, loop: saved.loop ?? PREF_DEFAULTS.loop };
+    const prefs = { ...PREF_DEFAULTS } as Record<string, unknown>;
+    for (const k of PREF_KEYS) {
+      if (typeof saved[k] === typeof PREF_DEFAULTS[k]) prefs[k] = saved[k];
+    }
+    return prefs as typeof PREF_DEFAULTS;
   } catch {
     return { ...PREF_DEFAULTS };
   }
@@ -123,6 +143,21 @@ function makeTestPattern(): Source {
   return { kind: "image", el: c, w: c.width, h: c.height, name: "padrao-de-teste" };
 }
 
+function cameraErrorMessage(e: unknown) {
+  switch ((e as DOMException)?.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "Permissão negada. Libere o acesso no ícone ao lado do endereço do site e tente de novo.";
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return "Nenhum dispositivo encontrado.";
+    case "NotReadableError":
+      return "O dispositivo está em uso por outro aplicativo.";
+    default:
+      return e instanceof Error ? e.message : String(e);
+  }
+}
+
 function pickMime() {
   const candidates = [
     "video/mp4;codecs=avc1.640028,mp4a.40.2",
@@ -149,6 +184,8 @@ export class Engine {
     duration: 0,
     exporting: false,
     progress: null,
+    cameras: [],
+    recordingSince: null,
     canvasSize: { width: 0, height: 0 },
     fullscreen: false,
     comparing: false,
@@ -166,6 +203,7 @@ export class Engine {
   private lastTime = -1;
   private lastTimelineEmit = 0;
   private videoFrameReady = false;
+  private stopRecording: (() => void) | null = null;
   private pauseClock = { wall: 0 };
 
   // ---------------------------------------------------------------- store
@@ -213,6 +251,8 @@ export class Engine {
       this.resizeOutput();
     };
     const onResize = () => this.isFullscreen() && this.resizeOutput();
+    const onDeviceChange = () => this.refreshCameras();
+    navigator.mediaDevices?.addEventListener("devicechange", onDeviceChange);
     document.addEventListener("fullscreenchange", onFullscreen);
     window.addEventListener("resize", onResize);
 
@@ -226,6 +266,7 @@ export class Engine {
       cancelAnimationFrame(this.raf);
       document.removeEventListener("fullscreenchange", onFullscreen);
       window.removeEventListener("resize", onResize);
+      navigator.mediaDevices?.removeEventListener("devicechange", onDeviceChange);
     };
   }
 
@@ -267,8 +308,10 @@ export class Engine {
     this.set({ output });
     if (key === "outputSize" || key === "fullscreenRes") this.resizeOutput();
     if (key === "loop" && this.source?.kind === "video") (this.source.el as HTMLVideoElement).loop = !!value;
+    if (key === "cameraMirror") this.renderer?.setMirror(this.source?.kind === "camera" && !!value);
+    if (key === "cameraId" && this.source?.kind === "camera") this.openCamera();
     if ((PREF_KEYS as string[]).includes(key)) {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ fullscreenRes: output.fullscreenRes, loop: output.loop }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify(Object.fromEntries(PREF_KEYS.map((k) => [k, output[k]]))));
     }
     this.dirty = true;
   }
@@ -376,6 +419,10 @@ export class Engine {
       v.removeAttribute("src");
       v.load();
       src.audio?.ctx.close();
+    } else if (src.kind === "camera") {
+      // Para os tracks: a luz da câmera apaga e o dispositivo fica livre.
+      src.stream?.getTracks().forEach((t) => t.stop());
+      (src.el as HTMLVideoElement).srcObject = null;
     } else if (src.el instanceof HTMLImageElement) {
       src.el.removeAttribute("src");
     }
@@ -392,6 +439,7 @@ export class Engine {
       currentTime: 0,
       duration: isVideo ? (src.el as HTMLVideoElement).duration : 0,
     });
+    this.renderer!.setMirror(src.kind === "camera" && this.state.output.cameraMirror);
     this.resizeOutput();
     this.renderer!.uploadSource(src.el);
     this.renderer!.resetBurnIn();
@@ -417,6 +465,11 @@ export class Engine {
     });
   }
 
+  /** Elemento que gera frames continuamente: arquivo de vídeo ou câmera. */
+  private get liveEl() {
+    return this.source?.kind === "video" || this.source?.kind === "camera" ? (this.source.el as HTMLVideoElement) : null;
+  }
+
   private get video() {
     return this.source?.kind === "video" ? (this.source.el as HTMLVideoElement) : null;
   }
@@ -433,6 +486,95 @@ export class Engine {
     if (v?.duration) v.currentTime = fraction * v.duration;
   }
 
+  // ---------------------------------------------------------------- câmera
+  /** Abre (ou troca para) a câmera escolhida em output.cameraId. */
+  async openCamera(): Promise<void> {
+    if (this.state.exporting) return;
+    const md = navigator.mediaDevices;
+    if (!window.isSecureContext || !md?.getUserMedia) {
+      return this.fail(new Error("A câmera só funciona em https:// ou em localhost."));
+    }
+    // Alguns aparelhos não abrem duas câmeras ao mesmo tempo: solta a atual antes.
+    if (this.source?.kind === "camera") this.source.stream?.getTracks().forEach((t) => t.stop());
+
+    const cameraId = this.state.output.cameraId;
+    const constraints = (id: string): MediaStreamConstraints => ({
+      audio: false,
+      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...(id ? { deviceId: { exact: id } } : {}) },
+    });
+    this.setStatus("Abrindo a câmera…");
+    let stream: MediaStream;
+    try {
+      stream = await md.getUserMedia(constraints(cameraId));
+    } catch (e) {
+      const name = (e as DOMException).name;
+      if (cameraId && (name === "OverconstrainedError" || name === "NotFoundError")) {
+        // A câmera salva não existe mais: volta para a padrão.
+        this.savePref("cameraId", "");
+        return this.openCamera();
+      }
+      if (this.source?.kind === "camera") this.setSource(makeTestPattern());
+      return this.fail(new Error(cameraErrorMessage(e)));
+    }
+
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.srcObject = stream;
+    await v.play();
+    if (!v.videoWidth) await new Promise((ok) => v.addEventListener("loadedmetadata", ok, { once: true }));
+    this.watchVideo(v);
+
+    const track = stream.getVideoTracks()[0];
+    const label = track?.label || "Câmera";
+    // Resolução pode mudar (ex.: celular girado).
+    v.addEventListener("resize", () => {
+      const src = this.source;
+      if (src?.el !== v || !v.videoWidth) return;
+      src.w = v.videoWidth;
+      src.h = v.videoHeight;
+      this.set({ source: { kind: "camera", name: src.name, width: src.w, height: src.h } });
+      this.resizeOutput();
+    });
+    track?.addEventListener("ended", () => {
+      if (this.source?.el !== v) return;
+      this.stopRecording?.();
+      toast.error("A câmera foi desconectada.");
+      this.closeCamera();
+    });
+
+    this.setSource({ kind: "camera", el: v, stream, w: v.videoWidth, h: v.videoHeight, name: "camera" });
+    this.setStatus(`Câmera: ${label} — ${v.videoWidth}×${v.videoHeight}`);
+    await this.refreshCameras(); // os nomes só aparecem depois da permissão
+  }
+
+  closeCamera() {
+    if (this.source?.kind !== "camera" || this.state.exporting) return;
+    this.setSource(makeTestPattern());
+    this.setStatus("Câmera desligada.");
+  }
+
+  async refreshCameras() {
+    const md = navigator.mediaDevices;
+    if (!md?.enumerateDevices) return;
+    const devices = (await md.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
+    this.set({ cameras: devices.map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Câmera ${i + 1}` })) });
+  }
+
+  /** Câmera: inicia ou para a gravação. */
+  toggleRecording() {
+    if (this.source?.kind !== "camera") return;
+    if (this.stopRecording) this.stopRecording();
+    else if (!this.state.exporting) this.exportVideo();
+  }
+
+  /** Atualiza uma preferência salva sem disparar efeitos colaterais. */
+  private savePref<K extends keyof typeof PREF_DEFAULTS>(key: K, value: (typeof PREF_DEFAULTS)[K]) {
+    const output = { ...this.state.output, [key]: value };
+    this.set({ output });
+    localStorage.setItem(PREFS_KEY, JSON.stringify(Object.fromEntries(PREF_KEYS.map((k) => [k, output[k]]))));
+  }
+
   // ---------------------------------------------------------------- tamanho / tela cheia
   isFullscreen() {
     return !!this.container && document.fullscreenElement === this.container;
@@ -445,11 +587,12 @@ export class Engine {
   }
 
   private resizeOutput() {
-    if (!this.source || !this.renderer) return;
+    // Mudar o tamanho do canvas no meio de uma gravação quebraria o vídeo; aplica ao terminar.
+    if (!this.source || !this.renderer || this.state.exporting) return;
     const { w, h } = this.source;
     const target = this.state.output.outputSize;
     let scale = target > 0 ? target / Math.min(w, h) : 1;
-    if (this.isFullscreen() && this.state.output.fullscreenRes === "screen" && !this.state.exporting) {
+    if (this.isFullscreen() && this.state.output.fullscreenRes === "screen") {
       // Cabe na tela em pixels físicos: scanlines/pixels nítidos, sem reescala do navegador.
       const dpr = window.devicePixelRatio || 1;
       scale = Math.min((window.innerWidth * dpr) / w, (window.innerHeight * dpr) / h);
@@ -487,13 +630,13 @@ export class Engine {
     if (!s || !r || !this.canvas) return;
 
     let newFrame = false;
-    const v = this.video;
+    const v = this.liveEl;
     if (v && this.videoFrameReady && v.readyState >= 2) {
       r.uploadSource(v);
       this.videoFrameReady = false;
       newFrame = true;
       const now = performance.now();
-      if (now - this.lastTimelineEmit > 100) {
+      if (s.kind === "video" && now - this.lastTimelineEmit > 100) {
         this.lastTimelineEmit = now;
         this.set({ currentTime: v.currentTime, duration: v.duration });
       }
@@ -552,19 +695,38 @@ export class Engine {
     if (!src || !canvas || this.state.exporting) return;
     if (typeof MediaRecorder === "undefined") return this.fail(new Error("MediaRecorder não suportado neste navegador."));
 
+    // Marca como ocupado já aqui: o pedido de permissão do microfone é assíncrono
+    // e um segundo clique não pode iniciar outra gravação.
+    this.set({ exporting: true, progress: 0 });
     const mimeType = pickMime();
     const stream = canvas.captureStream(EXPORT_FPS);
-    if (src.kind === "video") this.audioTracks(src).forEach((t) => stream.addTrack(t));
-
-    const rec = new MediaRecorder(stream, {
-      mimeType,
-      videoBitsPerSecond: Math.round(canvas.width * canvas.height * EXPORT_FPS * 0.25),
-    });
+    let mic: MediaStream | null = null;
+    let rec: MediaRecorder;
+    try {
+      if (src.kind === "video") this.audioTracks(src).forEach((t) => stream.addTrack(t));
+      // Microfone: vai só para a gravação, nunca para os alto-falantes (evita eco/microfonia).
+      if (src.kind === "camera" && this.state.output.cameraMic) {
+        try {
+          mic = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          mic.getAudioTracks().forEach((t) => stream.addTrack(t));
+        } catch (e) {
+          toast.warning("Microfone indisponível: " + cameraErrorMessage(e) + " Gravando sem áudio.");
+        }
+      }
+      rec = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: Math.round(canvas.width * canvas.height * EXPORT_FPS * 0.25),
+      });
+    } catch (e) {
+      stream.getTracks().forEach((t) => t.stop());
+      mic?.getTracks().forEach((t) => t.stop());
+      this.set({ exporting: false, progress: null });
+      return this.fail(e, "Falha ao iniciar a gravação: ");
+    }
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise((ok) => (rec.onstop = ok));
 
-    this.set({ exporting: true, progress: 0 });
     let timer: ReturnType<typeof setInterval> | undefined;
     try {
       if (src.kind === "video") {
@@ -582,6 +744,11 @@ export class Engine {
           this.setStatus(`Gravando… ${Math.round(progress * 100)}% (mantenha esta aba visível)`);
         }, 300);
         await new Promise((ok) => v.addEventListener("ended", ok, { once: true }));
+      } else if (src.kind === "camera") {
+        rec.start(250);
+        this.set({ progress: null, recordingSince: performance.now() });
+        this.setStatus("Gravando a câmera… (R ou o botão Parar para encerrar)");
+        await new Promise<void>((ok) => (this.stopRecording = ok));
       } else {
         const t0 = performance.now();
         rec.start(250);
@@ -604,9 +771,12 @@ export class Engine {
       if (rec.state !== "inactive") rec.stop();
     } finally {
       clearInterval(timer);
+      this.stopRecording = null;
       stream.getVideoTracks().forEach((t) => t.stop());
+      mic?.getTracks().forEach((t) => t.stop());
       if (src.kind === "video") (src.el as HTMLVideoElement).loop = this.state.output.loop;
-      this.set({ exporting: false, progress: null });
+      this.set({ exporting: false, progress: null, recordingSince: null });
+      this.resizeOutput(); // aplica mudanças de tamanho adiadas durante a gravação
     }
   }
 }

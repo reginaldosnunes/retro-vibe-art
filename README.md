@@ -15,6 +15,7 @@ Precisa de um navegador com WebGL2 (Chrome, Edge ou Firefox recentes).
 
 - Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term.
 - Escolha um perfil e ajuste os controles no painel lateral.
+- **Usar a câmera** aplica o efeito ao vivo na webcam. É possível escolher o dispositivo, espelhar e incluir o microfone na gravação. **Gravar/Parar** (ou a tecla **R**) salva o vídeo. O áudio do microfone vai só para o arquivo, nunca para os alto-falantes.
 - O painel abre e recolhe pelo botão no topo ou com **Ctrl+B**. Recolhido, mostra só os ícones dos grupos, e clicar num ícone reabre o painel naquele grupo. O estado fica salvo.
 - **Original** (segurar) mostra a imagem sem efeito. **F** ou duplo clique entra em tela cheia. **Espaço** faz play/pause.
 - **Salvar PNG** exporta o frame atual na resolução de saída.
@@ -48,6 +49,8 @@ Para adicionar componentes shadcn: `npx shadcn@latest add <componente>`.
 - Perfis antigos (`rbgShift`, `frameName`) são convertidos automaticamente.
 
 ### Limitações
+
+A câmera só funciona em `https://` ou em `localhost`. Para acessar pelo celular na rede local, sirva com HTTPS. O navegador não cria uma "webcam virtual". Para usar o efeito em videochamadas, capture a janela com o OBS e use a câmera virtual dele.
 
 A exportação de vídeo usa `MediaRecorder` em tempo real. Se a GPU não renderizar a resolução escolhida na taxa do vídeo, frames são descartados. Nesse caso, reduza a resolução de saída.
 

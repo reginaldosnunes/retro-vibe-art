@@ -1,4 +1,5 @@
-import { Eye, Film, ImageDown, Maximize, Minimize, Pause, Play, Repeat } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Circle, Eye, Film, ImageDown, Maximize, Minimize, Pause, Play, Repeat, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -20,9 +21,23 @@ function Tip({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** Contador da gravação da câmera (atualiza só enquanto grava). */
+function useElapsed(since: number | null) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (since === null) return;
+    const id = setInterval(() => setNow(performance.now()), 250);
+    return () => clearInterval(id);
+  }, [since]);
+  return since === null ? 0 : Math.max(0, (now - since) / 1000);
+}
+
 export function PreviewToolbar() {
   const s = useEngine();
   const isVideo = s.source?.kind === "video";
+  const isCamera = s.source?.kind === "camera";
+  const recording = isCamera && s.recordingSince !== null;
+  const elapsed = useElapsed(s.recordingSince);
   const busy = s.exporting || !s.ready;
 
   return (
@@ -69,6 +84,13 @@ export function PreviewToolbar() {
         </div>
       )}
 
+      {isCamera && (
+        <span className="text-destructive flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider">
+          <span className="bg-destructive size-2 animate-pulse rounded-full" />
+          {recording ? `REC ${fmtTime(elapsed)}` : "AO VIVO"}
+        </span>
+      )}
+
       <div className="ml-auto flex items-center gap-2">
         <div className="mr-1 flex items-center gap-2">
           <Switch id="animate" checked={s.animate} onCheckedChange={(v) => engine.setAnimate(v)} />
@@ -104,10 +126,25 @@ export function PreviewToolbar() {
           <ImageDown />
           <span className="hidden md:inline">Salvar PNG</span>
         </Button>
-        <Button size="sm" onClick={() => engine.exportVideo()} disabled={busy}>
-          <Film />
-          {s.exporting ? "Gravando…" : isVideo ? "Exportar vídeo" : `Exportar loop (${LOOP_SECONDS}s)`}
-        </Button>
+        {isCamera ? (
+          <Tip label="Gravar / parar (R)">
+            <Button
+              size="sm"
+              variant={recording ? "destructive" : "default"}
+              onClick={() => engine.toggleRecording()}
+              disabled={!s.ready || (s.exporting && !recording)}
+              className="min-w-28"
+            >
+              {recording ? <Square className="fill-current" /> : <Circle className="fill-current" />}
+              {recording ? `Parar ${fmtTime(elapsed)}` : "Gravar"}
+            </Button>
+          </Tip>
+        ) : (
+          <Button size="sm" onClick={() => engine.exportVideo()} disabled={busy}>
+            <Film />
+            {s.exporting ? "Gravando…" : isVideo ? "Exportar vídeo" : `Exportar loop (${LOOP_SECONDS}s)`}
+          </Button>
+        )}
       </div>
     </header>
   );

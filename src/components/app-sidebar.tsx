@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { ChevronRight, FolderOpen, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
+import { Camera, ChevronRight, FolderOpen, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
+import { CameraControls } from "@/components/camera-controls";
 import { ControlRow } from "@/components/control-row";
 import { SaveProfileDialog } from "@/components/save-profile-dialog";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ export function AppSidebar() {
   };
 
   const isLocked = (c: ControlDef) => state.exporting && LOCKED_WHILE_EXPORTING.has(c.key);
+  const cameraOn = state.source?.kind === "camera";
   const profileName = state.profiles.find((p) => p.id === state.profileId)?.name ?? "—";
 
   return (
@@ -101,7 +103,21 @@ export function AppSidebar() {
                     <span>Abrir foto, vídeo ou perfil…</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip={cameraOn ? "Câmera ligada" : "Usar a câmera"}
+                    isActive={cameraOn}
+                    disabled={state.exporting || !state.ready}
+                    onClick={() => (cameraOn ? setOpen(true) : engine.openCamera())}
+                    className="h-9 data-[active=true]:text-primary"
+                  >
+                    <Camera />
+                    <span>{cameraOn ? "Câmera ligada" : "Usar a câmera"}</span>
+                    {cameraOn && <span className="bg-destructive ml-auto size-2 animate-pulse rounded-full" />}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               </SidebarMenu>
+              {cameraOn && !collapsed && <CameraControls />}
               <input
                 ref={fileRef}
                 type="file"
@@ -225,7 +241,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">
         <p className="text-muted-foreground px-2 text-[11px]">
-          Ctrl+B recolhe o painel · F tela cheia · Espaço play
+          Ctrl+B painel · F tela cheia · Espaço play · R grava (câmera)
         </p>
       </SidebarFooter>
       <SidebarRail />

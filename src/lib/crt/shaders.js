@@ -24,7 +24,11 @@ const COPY_FS = `
 in vec2 qt_TexCoord0;
 out vec4 fragColor;
 uniform sampler2D src;
-void main() { fragColor = vec4(texture(src, qt_TexCoord0).rgb, 1.0); }`;
+uniform float uMirror; // 1 = espelha na horizontal (câmera frontal)
+void main() {
+    vec2 uv = vec2(mix(qt_TexCoord0.x, 1.0 - qt_TexCoord0.x, uMirror), qt_TexCoord0.y);
+    fragColor = vec4(texture(src, uv).rgb, 1.0);
+}`;
 
 // Substitui o FastBlur (Qt5Compat) usado para o bloom. Borda transparente.
 const BLUR_FS = `

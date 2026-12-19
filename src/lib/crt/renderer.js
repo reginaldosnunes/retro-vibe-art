@@ -38,6 +38,14 @@ export class CRTRenderer {
     this.blackTex = this._createTexture(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
     this.hasSource = false;
+    this.mirror = false;
+  }
+
+  /** Espelha a fonte na horizontal (aplicado antes de todos os efeitos). */
+  setMirror(on) {
+    if (this.mirror === !!on) return;
+    this.mirror = !!on;
+    this.sourceDirty = true;
   }
 
   async loadNoise(url) {
@@ -79,6 +87,7 @@ export class CRTRenderer {
     const prog = this._program("copy", {});
     gl.useProgram(prog.program);
     this._tex(prog, "src", 0, this.sourceTex);
+    gl.uniform1f(prog.loc("uMirror"), this.mirror ? 1 : 0);
     gl.uniform1f(prog.loc("uFlipY"), 1);
     this._draw();
   }
@@ -99,7 +108,10 @@ export class CRTRenderer {
 
     // 1) fonte -> tela virtual
     if (this.sourceDirty || newFrame || T.virtual.fresh) {
-      this._pass("copy", {}, T.virtual, (p) => this._tex(p, "src", 0, this.sourceTex));
+      this._pass("copy", {}, T.virtual, (p) => {
+        this._tex(p, "src", 0, this.sourceTex);
+        gl.uniform1f(p.loc("uMirror"), this.mirror ? 1 : 0);
+      });
       T.virtual.fresh = false;
       this.sourceDirty = false;
     }
