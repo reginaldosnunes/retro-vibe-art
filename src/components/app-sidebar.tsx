@@ -5,6 +5,7 @@ import { ControlRow } from "@/components/control-row";
 import { SaveProfileDialog } from "@/components/save-profile-dialog";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -81,127 +82,145 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="overflow-x-hidden">
-        {/* Abrir arquivo */}
-        <SidebarGroup className="pb-0">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip="Abrir foto, vídeo ou perfil"
-                disabled={state.exporting}
-                onClick={() => fileRef.current?.click()}
-                className="border-sidebar-border h-10 border border-dashed group-data-[collapsible=icon]:border-0"
-              >
-                <FolderOpen />
-                <span>Abrir foto, vídeo ou perfil…</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-          <input
-            ref={fileRef}
-            type="file"
-            hidden
-            multiple
-            accept="image/*,video/*,.json,application/json"
-            onChange={(e) => {
-              engine.openFiles([...(e.target.files ?? [])]).then(() => (e.target.value = ""));
-            }}
-          />
-        </SidebarGroup>
-
-        {/* Perfil */}
-        {collapsed ? (
-          <SidebarGroup className="py-0">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip={`Perfil: ${profileName}`} onClick={() => setOpen(true)}>
-                  <SlidersHorizontal />
-                  <span>Perfil</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
-        ) : (
-          <SidebarGroup>
-            <SidebarGroupLabel className="tracking-wider uppercase">Perfil</SidebarGroupLabel>
-            <SidebarGroupContent className="grid gap-2 px-2">
-              <Select
-                value={state.profileId ?? undefined}
-                onValueChange={(id) => engine.selectProfile(id)}
-                disabled={state.exporting || !state.ready}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Carregando perfis…" />
-                </SelectTrigger>
-                <SelectContent className="max-h-96">
-                  {groupProfiles(state.profiles).map(([group, items]) => (
-                    <SelectGroup key={group}>
-                      <SelectLabel>{group}</SelectLabel>
-                      {items.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ))}
-                </SelectContent>
-              </Select>
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" size="sm" onClick={() => engine.resetProfile()} title="Descartar ajustes">
-                  <RotateCcw /> Restaurar
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setSaveOpen(true)} title="Baixar perfil .json">
-                  <Save /> Salvar
-                </Button>
-              </div>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        <SidebarSeparator />
-
-        {/* Grupos de controles */}
-        {CONTROL_GROUPS.map((g) =>
-          collapsed ? (
-            <SidebarGroup key={g.id} className="py-0">
+      {/* ScrollArea no lugar da barra nativa. O Radix envolve o conteúdo num div display:table,
+          que cresceria na horizontal com textos longos; forçamos display:block. */}
+      <SidebarContent className="gap-0 overflow-hidden">
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:block!">
+          <div className="flex flex-col gap-2">
+            {/* Abrir arquivo */}
+            <SidebarGroup className="pb-0">
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton tooltip={g.title} onClick={() => expandTo(g.id)}>
-                    <g.icon />
-                    <span>{g.title}</span>
+                  <SidebarMenuButton
+                    tooltip="Abrir foto, vídeo ou perfil"
+                    disabled={state.exporting}
+                    onClick={() => fileRef.current?.click()}
+                    className="border-sidebar-border h-10 border border-dashed group-data-[collapsible=icon]:border-0"
+                  >
+                    <FolderOpen />
+                    <span>Abrir foto, vídeo ou perfil…</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
+              <input
+                ref={fileRef}
+                type="file"
+                hidden
+                multiple
+                accept="image/*,video/*,.json,application/json"
+                onChange={(e) => {
+                  engine.openFiles([...(e.target.files ?? [])]).then(() => (e.target.value = ""));
+                }}
+              />
             </SidebarGroup>
-          ) : (
-            <Collapsible
-              key={g.id}
-              open={openGroups[g.id]}
-              onOpenChange={(open) => setOpenGroups((s) => ({ ...s, [g.id]: open }))}
-              className="group/collapsible"
-            >
-              <SidebarGroup id={`group-${g.id}`} className="py-1">
-                <SidebarGroupLabel
-                  asChild
-                  className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground cursor-pointer tracking-wider uppercase"
-                >
-                  <CollapsibleTrigger>
-                    <g.icon className="mr-2" />
-                    {g.title}
-                    <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                  </CollapsibleTrigger>
-                </SidebarGroupLabel>
-                <CollapsibleContent>
-                  <SidebarGroupContent className="px-2 pt-1">
-                    {g.controls.map((c) => (
-                      <ControlRow key={c.key} control={c} state={state} disabled={isLocked(c)} />
-                    ))}
-                  </SidebarGroupContent>
-                </CollapsibleContent>
+
+            {/* Perfil */}
+            {collapsed ? (
+              <SidebarGroup className="py-0">
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton tooltip={`Perfil: ${profileName}`} onClick={() => setOpen(true)}>
+                      <SlidersHorizontal />
+                      <span>Perfil</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
               </SidebarGroup>
-            </Collapsible>
-          ),
-        )}
+            ) : (
+              <SidebarGroup>
+                <SidebarGroupLabel className="tracking-wider uppercase">Perfil</SidebarGroupLabel>
+                <SidebarGroupContent className="grid gap-2 px-2">
+                  <Select
+                    value={state.profileId ?? undefined}
+                    onValueChange={(id) => engine.selectProfile(id)}
+                    disabled={state.exporting || !state.ready}
+                  >
+                    <SelectTrigger
+                      className="w-full"
+                      title="↑/↓ troca o perfil · Enter abre a lista"
+                      onKeyDown={(e) => {
+                        // preventDefault impede o Radix de abrir a lista (ele ignora eventos já tratados).
+                        if (e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                        e.preventDefault();
+                        const ordered = groupProfiles(state.profiles).flatMap(([, items]) => items);
+                        const i = ordered.findIndex((p) => p.id === state.profileId);
+                        const next = ordered[i + (e.key === "ArrowDown" ? 1 : -1)];
+                        if (next) engine.selectProfile(next.id);
+                      }}
+                    >
+                      <SelectValue placeholder="Carregando perfis…" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-96">
+                      {groupProfiles(state.profiles).map(([group, items]) => (
+                        <SelectGroup key={group}>
+                          <SelectLabel>{group}</SelectLabel>
+                          {items.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" size="sm" onClick={() => engine.resetProfile()} title="Descartar ajustes">
+                      <RotateCcw /> Restaurar
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setSaveOpen(true)} title="Baixar perfil .json">
+                      <Save /> Salvar
+                    </Button>
+                  </div>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )}
+
+            <SidebarSeparator />
+
+            {/* Grupos de controles */}
+            {CONTROL_GROUPS.map((g) =>
+              collapsed ? (
+                <SidebarGroup key={g.id} className="py-0">
+                  <SidebarMenu>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton tooltip={g.title} onClick={() => expandTo(g.id)}>
+                        <g.icon />
+                        <span>{g.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </SidebarMenu>
+                </SidebarGroup>
+              ) : (
+                <Collapsible
+                  key={g.id}
+                  open={openGroups[g.id]}
+                  onOpenChange={(open) => setOpenGroups((s) => ({ ...s, [g.id]: open }))}
+                  className="group/collapsible"
+                >
+                  <SidebarGroup id={`group-${g.id}`} className="py-1">
+                    <SidebarGroupLabel
+                      asChild
+                      className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground cursor-pointer tracking-wider uppercase"
+                    >
+                      <CollapsibleTrigger>
+                        <g.icon className="mr-2" />
+                        {g.title}
+                        <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                      </CollapsibleTrigger>
+                    </SidebarGroupLabel>
+                    <CollapsibleContent>
+                      <SidebarGroupContent className="px-2 pt-1">
+                        {g.controls.map((c) => (
+                          <ControlRow key={c.key} control={c} state={state} disabled={isLocked(c)} />
+                        ))}
+                      </SidebarGroupContent>
+                    </CollapsibleContent>
+                  </SidebarGroup>
+                </Collapsible>
+              ),
+            )}
+          </div>
+        </ScrollArea>
       </SidebarContent>
 
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">

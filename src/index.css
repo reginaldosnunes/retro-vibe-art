@@ -110,4 +110,9 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* Barras nativas que restarem (fora da ScrollArea) seguem o tema: finas e discretas. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
 }
