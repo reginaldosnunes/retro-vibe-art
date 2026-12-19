@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Ícone "tv" do Lucide (ISC), em âmbar sobre fundo escuro, como no logo do app -->
+  <rect width="32" height="32" rx="7" fill="#151816"/>
+  <g transform="translate(4 4)" fill="none" stroke="#f5a040" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="20" height="15" x="2" y="7" rx="2" ry="2"/>
+    <polyline points="17 2 12 7 7 2"/>
+  </g>
+</svg>

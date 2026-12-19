@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  // Caminhos relativos: o build funciona na raiz, numa subpasta (GitHub Pages: /retro-vibe-art/) ou num domínio próprio.
+  base: "./",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },

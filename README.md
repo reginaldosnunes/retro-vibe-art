@@ -13,7 +13,7 @@ npm run profiles     # regenera public/profiles/profiles.json
 
 Precisa de um navegador com WebGL2 (Chrome, Edge ou Firefox recentes).
 
-Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
+Online: <https://reginaldosnunes.github.io/retro-vibe-art/> · Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
 
 ## Uso
 
@@ -53,6 +53,10 @@ Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.
 | `public/profiles/profiles.json` | Perfis gerados por `scripts/build-profiles.mjs` (14 presets do QML + 13 da comunidade, em `cool-retro-term-profiles/*.json`) |
 
 Para adicionar componentes shadcn: `npx shadcn@latest add <componente>`.
+
+### Publicação (GitHub Pages)
+
+O workflow `.github/workflows/deploy.yml` roda o build e publica a pasta `dist/` a cada push na `main` (ou manualmente, na aba Actions). Para ativar, uma única vez: **Settings → Pages → Source: GitHub Actions**. O `base: "./"` do Vite deixa os caminhos relativos, então o mesmo build funciona em `/retro-vibe-art/`, na raiz ou num domínio próprio.
 
 ### Diferenças em relação ao terminal
 
