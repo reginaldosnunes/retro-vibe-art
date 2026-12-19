@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Circle, Eye, Film, ImageDown, Maximize, Minimize, Pause, Play, Repeat, Square } from "lucide-react";
+import { Circle, Eye, Film, Gamepad2, ImageDown, Maximize, Minimize, Pause, Play, Repeat, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -36,7 +36,9 @@ export function PreviewToolbar() {
   const s = useEngine();
   const isVideo = s.source?.kind === "video";
   const isCamera = s.source?.kind === "camera";
-  const recording = isCamera && s.recordingSince !== null;
+  const isEmulator = s.source?.kind === "emulator";
+  const isLive = isCamera || isEmulator;
+  const recording = isLive && s.recordingSince !== null;
   const elapsed = useElapsed(s.recordingSince);
   const busy = s.exporting || !s.ready;
 
@@ -84,6 +86,27 @@ export function PreviewToolbar() {
         </div>
       )}
 
+      {isEmulator && (
+        <div className="flex min-w-0 items-center gap-2">
+          <Tip label={s.playing ? "Pausar o jogo (Espaço)" : "Continuar o jogo (Espaço)"}>
+            <Button variant="ghost" size="icon-sm" onClick={() => engine.toggleEmulatorPause()}>
+              {s.playing ? <Pause /> : <Play />}
+            </Button>
+          </Tip>
+          <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+            <Gamepad2 className="text-primary size-4 shrink-0" />
+            <span className="text-foreground font-mono font-semibold">{s.source?.system}</span>
+            <span className="truncate">{s.source?.name}</span>
+          </span>
+          {recording && (
+            <span className="text-destructive flex shrink-0 items-center gap-1.5 font-mono text-xs font-semibold tracking-wider">
+              <span className="bg-destructive size-2 animate-pulse rounded-full" />
+              REC {fmtTime(elapsed)}
+            </span>
+          )}
+        </div>
+      )}
+
       {isCamera && (
         <span className="text-destructive flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider">
           <span className="bg-destructive size-2 animate-pulse rounded-full" />
@@ -126,7 +149,7 @@ export function PreviewToolbar() {
           <ImageDown />
           <span className="hidden md:inline">Salvar PNG</span>
         </Button>
-        {isCamera ? (
+        {isLive ? (
           <Tip label="Gravar / parar (R)">
             <Button
               size="sm"

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Upload } from "lucide-react";
+import { Gamepad2, Loader2, Pause, Upload } from "lucide-react";
 
+import { useEmulatorInput } from "@/components/use-emulator-input";
 import { usePreviewGestures } from "@/components/use-preview-gestures";
 import { engine } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
@@ -9,13 +10,15 @@ import { cn } from "@/lib/utils";
 const CURSOR_IDLE_MS = 2500;
 
 export function Preview() {
-  const { ready, comparing, fullscreen } = useEngine();
+  const { ready, comparing, fullscreen, source, playing } = useEngine();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [dragging, setDragging] = useState(false);
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { hud, handlers } = usePreviewGestures();
+  const emulator = source?.kind === "emulator";
+  const game = useEmulatorInput(emulator, containerRef);
 
   useEffect(() => engine.attach(canvasRef.current!, containerRef.current!), []);
 
@@ -34,8 +37,9 @@ export function Preview() {
     <div
       ref={containerRef}
       data-idle={idle && fullscreen}
-      className="relative min-h-0 flex-1 touch-none overflow-hidden bg-[radial-gradient(ellipse_at_center,oklch(0.2_0.01_150),transparent_70%)] data-[idle=true]:cursor-none [&:fullscreen]:bg-black"
+      className="relative min-h-0 flex-1 touch-none overflow-hidden outline-none bg-[radial-gradient(ellipse_at_center,oklch(0.2_0.01_150),transparent_70%)] data-[idle=true]:cursor-none [&:fullscreen]:bg-black"
       {...handlers}
+      {...game.handlers}
       onPointerMove={(e) => {
         nudge();
         handlers.onPointerMove(e);
@@ -64,6 +68,23 @@ export function Preview() {
       {!ready && (
         <div className="text-muted-foreground absolute inset-0 flex items-center justify-center gap-2 text-sm">
           <Loader2 className="size-4 animate-spin" /> Carregando…
+        </div>
+      )}
+
+      {/* Emulador: a entrada só vai para o jogo com a tela focada */}
+      {emulator && (!game.focused || !playing) && (
+        <div className="pointer-events-none absolute inset-x-0 top-6 flex justify-center">
+          <span className="bg-background/85 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs shadow-lg backdrop-blur">
+            {!playing ? (
+              <>
+                <Pause className="size-3.5" /> Pausado — Espaço continua
+              </>
+            ) : (
+              <>
+                <Gamepad2 className="text-primary size-3.5" /> Clique na tela para jogar
+              </>
+            )}
+          </span>
         </div>
       )}
 
@@ -102,7 +123,7 @@ export function Preview() {
       {dragging && (
         <div className="border-primary bg-background/70 text-primary pointer-events-none absolute inset-3 flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed backdrop-blur-sm">
           <Upload className="size-8" />
-          <span className="text-lg">Solte a foto, o vídeo ou o perfil aqui</span>
+          <span className="text-lg">Solte a foto, o vídeo, o perfil ou a ROM aqui</span>
         </div>
       )}
     </div>

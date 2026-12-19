@@ -6,10 +6,12 @@ import {
   Ellipsis,
   ExternalLink,
   FolderOpen,
+  Gamepad2,
   Trash2,
   Upload, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
 import { CameraControls } from "@/components/camera-controls";
+import { EmulatorControls } from "@/components/emulator-controls";
 import { GithubIcon } from "@/components/github-icon";
 import { ControlRow } from "@/components/control-row";
 import { SaveProfileDialog } from "@/components/save-profile-dialog";
@@ -51,6 +53,7 @@ import {
 import { CONTROL_GROUPS, type ControlDef } from "@/engine/controls";
 import { engine, type ProfileEntry } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
+import { ROM_ACCEPT, SYSTEMS } from "@/emulators";
 import { COMMUNITY_THEMES_URL, REPO_URL, UPSTREAM_URL } from "@/lib/links";
 
 // Controles que mudariam o tamanho do canvas no meio de uma gravação.
@@ -79,6 +82,7 @@ export function AppSidebar() {
   const collapsed = sidebarState === "collapsed" && !isMobile;
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const romRef = useRef<HTMLInputElement>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(CONTROL_GROUPS.map((g) => [g.id, g.defaultOpen])),
@@ -93,6 +97,8 @@ export function AppSidebar() {
 
   const isLocked = (c: ControlDef) => state.exporting && LOCKED_WHILE_EXPORTING.has(c.key);
   const cameraOn = state.source?.kind === "camera";
+  const emulatorOn = state.source?.kind === "emulator";
+  const systemNames = SYSTEMS.map((s) => s.name).join(", ");
   const profileName = state.profiles.find((p) => p.id === state.profileId)?.name ?? "—";
   const importedCount = state.profiles.filter((p) => p.group === "Importados").length;
   const currentImported = engine.isImported(state.profileId);
@@ -158,12 +164,37 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               </SidebarMenu>
               {cameraOn && !collapsed && <CameraControls />}
+              <SidebarMenu className="mt-1">
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip={emulatorOn ? "Emulador ligado" : `Jogar no emulador (${systemNames})`}
+                    isActive={emulatorOn}
+                    disabled={state.exporting || !state.ready}
+                    onClick={() => (emulatorOn ? setOpen(true) : romRef.current?.click())}
+                    className="h-9 data-[active=true]:text-primary"
+                  >
+                    <Gamepad2 />
+                    <span>{emulatorOn ? "Emulador ligado" : `Jogar (${systemNames})…`}</span>
+                    {emulatorOn && <span className="bg-primary ml-auto size-2 rounded-full" />}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+              {emulatorOn && !collapsed && <EmulatorControls onChangeRom={() => romRef.current?.click()} />}
+              <input
+                ref={romRef}
+                type="file"
+                hidden
+                accept={ROM_ACCEPT}
+                onChange={(e) => {
+                  engine.openFiles([...(e.target.files ?? [])]).then(() => (e.target.value = ""));
+                }}
+              />
               <input
                 ref={fileRef}
                 type="file"
                 hidden
                 multiple
-                accept="image/*,video/*,.json,application/json"
+                accept={`image/*,video/*,.json,application/json,${ROM_ACCEPT}`}
                 onChange={(e) => {
                   engine.openFiles([...(e.target.files ?? [])]).then(() => (e.target.value = ""));
                 }}
@@ -323,7 +354,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">
         <p className="text-muted-foreground px-2 text-[11px]">
-          Ctrl+B painel · F tela cheia · Espaço play · R grava (câmera)
+          Ctrl+B painel · F tela cheia · Espaço play/pausa · R grava (câmera/jogo)
         </p>
         <p className="text-muted-foreground px-2 text-[11px] [&_a]:underline-offset-2 [&_a:hover]:text-foreground [&_a:hover]:underline">
           <a href={REPO_URL} target="_blank" rel="noopener noreferrer">

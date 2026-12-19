@@ -2,6 +2,8 @@
 // A UI (React) só lê o snapshot via subscribe/getSnapshot e chama os métodos públicos.
 import { toast } from "sonner";
 
+import { systemForFile, type EmulatorAdapter, type PadButton } from "@/emulators";
+import type { EmulatorSystem } from "@/emulators/types";
 import { CRTRenderer } from "@/lib/crt/renderer.js";
 import {
   OUTPUT_DEFAULTS,
@@ -26,7 +28,7 @@ export interface ProfileEntry {
 
 type SourceEl = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
 interface Source {
-  kind: "image" | "video" | "camera";
+  kind: "image" | "video" | "camera" | "emulator";
   el: SourceEl;
   url?: string;
   w: number;
@@ -34,6 +36,7 @@ interface Source {
   name: string;
   audio?: { ctx: AudioContext; dest: MediaStreamAudioDestinationNode };
   stream?: MediaStream; // câmera
+  emu?: EmulatorAdapter; // emulador
 }
 
 export interface CameraDevice {
@@ -48,9 +51,9 @@ export interface EngineState {
   params: Profile;
   output: OutputOptions;
   animate: boolean;
-  source: { kind: Source["kind"]; name: string; width: number; height: number } | null;
+  source: { kind: Source["kind"]; name: string; width: number; height: number; system?: string } | null;
   cameras: CameraDevice[];
-  /** Início da gravação da câmera (performance.now), para o contador. */
+  /** Início da gravação ao vivo (câmera/emulador, performance.now), para o contador. */
   recordingSince: number | null;
   playing: boolean;
   currentTime: number;
@@ -205,6 +208,8 @@ export class Engine {
   private videoFrameReady = false;
   private stopRecording: (() => void) | null = null;
   private pauseClock = { wall: 0 };
+  /** Linhas virtuais antes do emulador ajustá-las à resolução do console. */
+  private emuLines: { before: number; native: number } | null = null;
 
   // ---------------------------------------------------------------- store
   subscribe = (listener: () => void) => {
@@ -442,6 +447,8 @@ export class Engine {
 
   private async openFile(file: File) {
     const name = file.name.replace(/\.[^.]+$/, "");
+    const system = systemForFile(file.name);
+    if (system) return this.openRom(file, system);
     if (/\.json$/i.test(file.name) || file.type === "application/json") {
       this.importProfiles(JSON.parse(await file.text()), file.name);
       return;
@@ -493,6 +500,8 @@ export class Engine {
       // Para os tracks: a luz da câmera apaga e o dispositivo fica livre.
       src.stream?.getTracks().forEach((t) => t.stop());
       (src.el as HTMLVideoElement).srcObject = null;
+    } else if (src.kind === "emulator") {
+      src.emu?.destroy();
     } else if (src.el instanceof HTMLImageElement) {
       src.el.removeAttribute("src");
     }
@@ -503,8 +512,16 @@ export class Engine {
     this.releaseSource(this.source);
     this.source = src;
     const isVideo = src.kind === "video";
+    // Saindo do emulador: devolve as linhas virtuais, se o usuário não as mudou durante o jogo.
+    if (src.kind !== "emulator" && this.emuLines) {
+      const { before, native } = this.emuLines;
+      this.emuLines = null;
+      if (this.state.output.virtualLines === native) {
+        this.set({ output: { ...this.state.output, virtualLines: before } });
+      }
+    }
     this.set({
-      source: { kind: src.kind, name: src.name, width: src.w, height: src.h },
+      source: { kind: src.kind, name: src.name, width: src.w, height: src.h, system: src.emu?.system },
       playing: false,
       currentTime: 0,
       duration: isVideo ? (src.el as HTMLVideoElement).duration : 0,
@@ -545,6 +562,7 @@ export class Engine {
   }
 
   togglePlay() {
+    if (this.source?.kind === "emulator") return this.toggleEmulatorPause();
     const v = this.video;
     if (!v || this.state.exporting) return;
     if (v.paused) v.play();
@@ -554,6 +572,75 @@ export class Engine {
   seek(fraction: number) {
     const v = this.video;
     if (v?.duration) v.currentTime = fraction * v.duration;
+  }
+
+  // ---------------------------------------------------------------- emulador
+  private get emu() {
+    return this.source?.kind === "emulator" ? this.source.emu! : null;
+  }
+
+  /** Carrega uma ROM no emulador do sistema e passa a usá-lo como fonte. */
+  private async openRom(file: File, system: EmulatorSystem) {
+    if (this.state.exporting) return;
+    this.setStatus(`Carregando o emulador de ${system.name}…`);
+    const emu = await system.create();
+    try {
+      await emu.load(new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      emu.destroy();
+      throw new Error(`ROM inválida ou não suportada (${file.name}): ${e instanceof Error ? e.message : e}`);
+    }
+    emu.onFrame = () => {
+      if (this.source?.emu === emu) this.videoFrameReady = true;
+    };
+    emu.onError = (e) => {
+      if (this.source?.emu !== emu) return;
+      this.set({ playing: false });
+      this.fail(e, "O emulador parou: ");
+    };
+
+    // Uma linha virtual por linha do console: scanlines no lugar certo.
+    const before = this.emuLines?.before ?? this.state.output.virtualLines;
+    this.setSource({
+      kind: "emulator",
+      el: emu.canvas,
+      emu,
+      w: Math.round(emu.nativeLines * emu.displayAspect),
+      h: emu.nativeLines,
+      name: file.name.replace(/\.[^.]+$/, ""),
+    });
+    this.emuLines = { before, native: emu.nativeLines };
+    this.set({ output: { ...this.state.output, virtualLines: emu.nativeLines } });
+    emu.start();
+    this.set({ playing: true });
+    this.setStatus(`${system.name}: ${file.name} — clique na tela para jogar`);
+  }
+
+  toggleEmulatorPause() {
+    const emu = this.emu;
+    if (!emu) return;
+    if (emu.paused) emu.start();
+    else emu.pause();
+    this.set({ playing: !emu.paused });
+  }
+
+  resetEmulator() {
+    this.emu?.reset();
+    this.renderer?.resetBurnIn();
+  }
+
+  closeEmulator() {
+    if (!this.emu || this.state.exporting) return;
+    this.setSource(makeTestPattern());
+    this.setStatus("Emulador desligado.");
+  }
+
+  emuButton(button: PadButton, down: boolean, player: 1 | 2 = 1) {
+    this.emu?.setButton(player, button, down);
+  }
+
+  emuReleaseAll() {
+    this.emu?.releaseAll();
   }
 
   // ---------------------------------------------------------------- câmera
@@ -631,9 +718,9 @@ export class Engine {
     this.set({ cameras: devices.map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Câmera ${i + 1}` })) });
   }
 
-  /** Câmera: inicia ou para a gravação. */
+  /** Fontes ao vivo (câmera/emulador): inicia ou para a gravação. */
   toggleRecording() {
-    if (this.source?.kind !== "camera") return;
+    if (this.source?.kind !== "camera" && this.source?.kind !== "emulator") return;
     if (this.stopRecording) this.stopRecording();
     else if (!this.state.exporting) this.exportVideo();
   }
@@ -701,12 +788,13 @@ export class Engine {
 
     let newFrame = false;
     const v = this.liveEl;
-    if (v && this.videoFrameReady && v.readyState >= 2) {
-      r.uploadSource(v);
+    const frameEl = s.kind === "emulator" ? s.el : v && v.readyState >= 2 ? v : null;
+    if (frameEl && this.videoFrameReady) {
+      r.uploadSource(frameEl);
       this.videoFrameReady = false;
       newFrame = true;
       const now = performance.now();
-      if (s.kind === "video" && now - this.lastTimelineEmit > 100) {
+      if (v && s.kind === "video" && now - this.lastTimelineEmit > 100) {
         this.lastTimelineEmit = now;
         this.set({ currentTime: v.currentTime, duration: v.duration });
       }
@@ -771,9 +859,17 @@ export class Engine {
     const mimeType = pickMime();
     const stream = canvas.captureStream(EXPORT_FPS);
     let mic: MediaStream | null = null;
+    let emuDest: MediaStreamAudioDestinationNode | null = null;
     let rec: MediaRecorder;
     try {
       if (src.kind === "video") this.audioTracks(src).forEach((t) => stream.addTrack(t));
+      // Emulador: o som do jogo vai para os alto-falantes e também para o arquivo.
+      if (src.kind === "emulator" && src.emu?.audio) {
+        const { ctx, node } = src.emu.audio;
+        emuDest = ctx.createMediaStreamDestination();
+        node.connect(emuDest);
+        emuDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      }
       // Microfone: vai só para a gravação, nunca para os alto-falantes (evita eco/microfonia).
       if (src.kind === "camera" && this.state.output.cameraMic) {
         try {
@@ -790,6 +886,7 @@ export class Engine {
     } catch (e) {
       stream.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
+      if (emuDest) src.emu?.audio?.node.disconnect(emuDest);
       this.set({ exporting: false, progress: null });
       return this.fail(e, "Falha ao iniciar a gravação: ");
     }
@@ -814,10 +911,11 @@ export class Engine {
           this.setStatus(`Gravando… ${Math.round(progress * 100)}% (mantenha esta aba visível)`);
         }, 300);
         await new Promise((ok) => v.addEventListener("ended", ok, { once: true }));
-      } else if (src.kind === "camera") {
+      } else if (src.kind === "camera" || src.kind === "emulator") {
         rec.start(250);
         this.set({ progress: null, recordingSince: performance.now() });
-        this.setStatus("Gravando a câmera… (R ou o botão Parar para encerrar)");
+        const what = src.kind === "camera" ? "a câmera" : "o jogo";
+        this.setStatus(`Gravando ${what}… (R ou o botão Parar para encerrar)`);
         await new Promise<void>((ok) => (this.stopRecording = ok));
       } else {
         const t0 = performance.now();
@@ -844,6 +942,13 @@ export class Engine {
       this.stopRecording = null;
       stream.getVideoTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
+      if (emuDest) {
+        try {
+          src.emu?.audio?.node.disconnect(emuDest);
+        } catch {
+          // o emulador já foi desligado
+        }
+      }
       if (src.kind === "video") (src.el as HTMLVideoElement).loop = this.state.output.loop;
       this.set({ exporting: false, progress: null, recordingSince: null });
       this.resizeOutput(); // aplica mudanças de tamanho adiadas durante a gravação

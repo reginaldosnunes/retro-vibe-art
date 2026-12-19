@@ -18,6 +18,10 @@ Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
 - Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term. Há mais perfis feitos pela comunidade em [Third-Party Themes](https://github.com/Swordfish90/cool-retro-term/wiki/Third-Party-Themes) (link também no painel, abaixo do perfil).
 - Escolha um perfil e ajuste os controles no painel lateral.
 - **Usar a câmera** aplica o efeito ao vivo na webcam. É possível escolher o dispositivo, espelhar e incluir o microfone na gravação. **Gravar/Parar** (ou a tecla **R**) salva o vídeo. O áudio do microfone vai só para o arquivo, nunca para os alto-falantes.
+- **Jogar (NES)** roda um emulador de NES ([jsnes](https://github.com/bfirsh/jsnes)) como fonte ao vivo. Todos os efeitos, a opacidade, o PNG e a gravação (com o som do jogo) funcionam nele. Abra uma ROM `.nes` pelo botão, pelo "Abrir…" ou arrastando o arquivo. As linhas virtuais vão para 240, uma por linha do console, e a imagem sai em 4:3. Ao desligar, o valor anterior volta.
+  - O teclado vai para o jogo só com a tela focada (clique nela): **setas** direcional, **X** A, **Z** B, **Enter** Start, **Shift** Select. **Esc** devolve o teclado ao app. **Espaço** pausa, **R** grava e **F** põe em tela cheia.
+  - Gamepads (layout padrão) funcionam direto: o A do NES fica no botão da direita e o B no de baixo, como no RetroArch.
+  - Nenhum jogo vem junto: use suas próprias ROMs. O arquivo é lido localmente e não é enviado a lugar nenhum.
 - O painel abre e recolhe pelo botão no topo ou com **Ctrl+B**. Recolhido, mostra só os ícones dos grupos, e clicar num ícone reabre o painel naquele grupo. O estado fica salvo.
 - **Opacidade do efeito** (abaixo do perfil) mistura o efeito com a imagem original em resolução cheia. Em 0, sobra só a geometria (curvatura e moldura). Vale para preview, PNG e vídeo, e não entra no perfil salvo.
 - **No toque (celular/tablet):** arrastar o preview para o lado troca o perfil (para a esquerda vai ao seguinte). Arrastar para cima ou para baixo ajusta a opacidade do efeito. Toques nas bordas e o mouse são ignorados.
@@ -38,6 +42,7 @@ Vite + React + TypeScript, Tailwind CSS v4 e componentes [shadcn/ui](https://ui.
 | `src/lib/crt/settings.js` | Perfis e fórmulas de `ApplicationSettings.qml` / `ShaderTerminal.qml` → uniforms |
 | `src/engine/engine.ts` | Núcleo sem UI: mídia, loop de renderização, exportação, tela cheia. A UI assina o estado via `useSyncExternalStore` |
 | `src/engine/controls.ts` | Definição dos controles do painel (dados) |
+| `src/emulators/` | Emuladores atrás de uma interface comum (`EmulatorAdapter` em `types.ts`). `jsnes-adapter.ts` roda o NES. Para testar outra biblioteca, basta um novo adaptador em `index.ts` |
 | `src/components/` | Interface: `app-sidebar`, `preview-toolbar`, `preview`, `status-bar`, `control-row` |
 | `src/components/ui/` | Componentes shadcn (sidebar, slider, select, dialog…) |
 | `public/assets/allNoise512.png` | Textura de ruído original do cool-retro-term |
@@ -57,8 +62,12 @@ Para adicionar componentes shadcn: `npx shadcn@latest add <componente>`.
 
 A câmera só funciona em `https://` ou em `localhost`. Para acessar pelo celular na rede local, sirva com HTTPS. O navegador não cria uma "webcam virtual". Para usar o efeito em videochamadas, capture a janela com o OBS e use a câmera virtual dele.
 
+O emulador foi pensado para desktop (teclado ou gamepad). Ainda não há controle na tela para celular, nem save states. O jsnes suporta os mappers mais comuns. Jogos com mappers raros podem não abrir ou apresentar falhas.
+
 A exportação de vídeo usa `MediaRecorder` em tempo real. Se a GPU não renderizar a resolução escolhida na taxa do vídeo, frames são descartados. Nesse caso, reduza a resolução de saída.
 
 ## Licença
 
 Os shaders e a textura de ruído vêm do cool-retro-term (© Filippo Scognamiglio, GPL-3.0-or-later). Por isso, este projeto também é GPL-3.0-or-later (texto em [`LICENSE`](LICENSE)). A interface traz o link para este código-fonte e o crédito ao projeto original.
+
+O emulador de NES usa o [jsnes](https://github.com/bfirsh/jsnes) (© Ben Firshman e colaboradores, Apache-2.0, compatível com a GPL-3.0), carregado só quando é usado.
