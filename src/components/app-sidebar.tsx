@@ -86,6 +86,7 @@ export function AppSidebar() {
           <div className="grid leading-tight group-data-[collapsible=icon]:hidden">
             <span className="font-mono text-sm font-bold tracking-[0.25em]">
               <span className="text-primary drop-shadow-[0_0_6px_var(--primary)]">RETRO</span>VIBE
+              <span className="text-muted-foreground ml-1.5 text-[10px] tracking-[0.3em]">ART</span>
             </span>
             <span className="text-muted-foreground text-[11px]">efeitos CRT do cool-retro-term</span>
           </div>

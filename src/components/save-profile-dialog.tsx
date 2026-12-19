@@ -18,7 +18,7 @@ export function SaveProfileDialog({ open, onOpenChange }: { open: boolean; onOpe
 
   // Sugere um nome sempre que o diálogo abre (aberto pelo pai, não pelo Radix).
   useEffect(() => {
-    if (open) setName(engine.currentProfileName() + " (retro-vibe)");
+    if (open) setName(engine.currentProfileName() + " (retro-vibe-art)");
   }, [open]);
 
   const submit = (e: React.SyntheticEvent) => {

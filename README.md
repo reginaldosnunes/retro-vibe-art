@@ -1,6 +1,6 @@
-# Retro Vibe
+# Retro Vibe Art
 
-Efeitos de monitor CRT do [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) aplicados a **fotos e vídeos**, com preview em tempo real no navegador (WebGL2).
+Efeitos de monitor CRT do [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) aplicados a **fotos, vídeos e à câmera ao vivo**, com preview em tempo real no navegador (WebGL2).
 
 ```bash
 npm install

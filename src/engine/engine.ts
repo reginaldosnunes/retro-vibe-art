@@ -134,7 +134,7 @@ function makeTestPattern(): Source {
   g.fillStyle = "#fff";
   g.font = "bold 84px monospace";
   g.textAlign = "center";
-  g.fillText("RETRO VIBE", c.width / 2, c.height * 0.9);
+  g.fillText("RETRO VIBE ART", c.width / 2, c.height * 0.9);
   g.strokeStyle = "#fff";
   g.lineWidth = 4;
   g.beginPath();

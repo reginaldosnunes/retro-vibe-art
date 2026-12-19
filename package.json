@@ -1,8 +1,8 @@
 {
-  "name": "retro-vibe-img",
+  "name": "retro-vibe-art",
   "version": "0.2.0",
   "private": true,
-  "description": "Efeitos CRT do cool-retro-term aplicados a fotos e vídeos, com preview em tempo real (WebGL2).",
+  "description": "Retro Vibe Art: efeitos CRT do cool-retro-term em fotos, vídeos e câmera, com preview em tempo real (WebGL2).",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
