@@ -11,6 +11,8 @@ npm run profiles     # regenera public/profiles/profiles.json
 
 Precisa de um navegador com WebGL2 (Chrome, Edge ou Firefox recentes).
 
+Código-fonte: <https://github.com/reginaldosnunes/retro-vibe-art>
+
 ## Uso
 
 - Abra ou arraste uma foto, um vídeo ou um perfil `.json` do cool-retro-term.
@@ -58,4 +60,4 @@ A exportação de vídeo usa `MediaRecorder` em tempo real. Se a GPU não render
 
 ## Licença
 
-Os shaders e a textura de ruído vêm do cool-retro-term (© Filippo Scognamiglio, GPL-3.0-or-later). Por isso, este projeto também é GPL-3.0-or-later.
+Os shaders e a textura de ruído vêm do cool-retro-term (© Filippo Scognamiglio, GPL-3.0-or-later). Por isso, este projeto também é GPL-3.0-or-later (texto em [`LICENSE`](LICENSE)). A interface traz o link para este código-fonte e o crédito ao projeto original.

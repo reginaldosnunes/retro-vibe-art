@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, ChevronRight, FolderOpen, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
 import { CameraControls } from "@/components/camera-controls";
+import { GithubIcon } from "@/components/github-icon";
 import { ControlRow } from "@/components/control-row";
 import { SaveProfileDialog } from "@/components/save-profile-dialog";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ import {
 import { CONTROL_GROUPS, type ControlDef } from "@/engine/controls";
 import { engine, type ProfileEntry } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
+import { REPO_URL, UPSTREAM_URL } from "@/lib/links";
 
 // Controles que mudariam o tamanho do canvas no meio de uma gravação.
 const LOCKED_WHILE_EXPORTING = new Set(["outputSize", "fullscreenRes"]);
@@ -90,6 +92,16 @@ export function AppSidebar() {
             </span>
             <span className="text-muted-foreground text-[11px]">efeitos CRT do cool-retro-term</span>
           </div>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Código-fonte no GitHub"
+            aria-label="Código-fonte no GitHub"
+            className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:ring-ring/50 ml-auto rounded-md p-1.5 transition-colors outline-none focus-visible:ring-[3px] group-data-[collapsible=icon]:hidden"
+          >
+            <GithubIcon className="size-4" />
+          </a>
         </div>
       </SidebarHeader>
 
@@ -249,6 +261,15 @@ export function AppSidebar() {
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">
         <p className="text-muted-foreground px-2 text-[11px]">
           Ctrl+B painel · F tela cheia · Espaço play · R grava (câmera)
+        </p>
+        <p className="text-muted-foreground px-2 text-[11px] [&_a]:underline-offset-2 [&_a:hover]:text-foreground [&_a:hover]:underline">
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            Código-fonte
+          </a>{" "}
+          (GPL-3.0) · baseado no{" "}
+          <a href={UPSTREAM_URL} target="_blank" rel="noopener noreferrer">
+            cool-retro-term
+          </a>
         </p>
       </SidebarFooter>
       <SidebarRail />

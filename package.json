@@ -4,6 +4,14 @@
   "private": true,
   "description": "Retro Vibe Art: efeitos CRT do cool-retro-term em fotos, vídeos e câmera, com preview em tempo real (WebGL2).",
   "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/reginaldosnunes/retro-vibe-art#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reginaldosnunes/retro-vibe-art.git"
+  },
+  "bugs": {
+    "url": "https://github.com/reginaldosnunes/retro-vibe-art/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
