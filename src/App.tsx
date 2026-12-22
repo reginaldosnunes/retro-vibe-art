@@ -27,7 +27,7 @@ function useShortcuts() {
         engine.toggleFullscreen();
       } else if (e.code === "KeyR" && !isTyping(e.target)) {
         e.preventDefault();
-        engine.toggleRecording(); // só age com câmera, aba capturada ou emulador
+        engine.toggleRecording(); // só age com câmera, captura de tela ou emulador
       } else if (e.code === "Space" && !ownsSpace(e.target)) {
         // Como num player: Espaço é play/pause mesmo com um botão focado.
         e.preventDefault();

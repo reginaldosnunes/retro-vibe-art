@@ -9,7 +9,7 @@ import { engine } from "@/engine/engine";
 import { useEngine } from "@/engine/use-engine";
 import { t } from "@/i18n";
 
-/** Opções da aba capturada: logo de emissora, corte das faixas pretas, trocar de aba e parar. */
+/** Opções da captura de tela (aba, janela ou tela): logo, corte das faixas pretas, trocar e parar. */
 export function ScreenControls() {
   const { output, exporting, aspect } = useEngine();
   const aspectLocked = aspect !== "auto"; // uma proporção escolhida substitui o corte automático

@@ -94,7 +94,7 @@ const PREF_DEFAULTS = {
   cameraMirror: true,    // espelhar a câmera (como um espelho/selfie)
   cameraMic: false,      // incluir o microfone na gravação da câmera
   videoLogo: true,       // logo de emissora no canto do vídeo
-  screenAutoCrop: true,  // cortar as faixas pretas da aba capturada
+  screenAutoCrop: true,  // cortar as faixas pretas da captura de tela
 };
 const PREF_KEYS = Object.keys(PREF_DEFAULTS) as (keyof typeof PREF_DEFAULTS)[];
 const LOOP_EXPORT_SECONDS = 6;
@@ -490,7 +490,7 @@ export class Engine {
   // ---------------------------------------------------------------- logo do vídeo
   /**
    * Quadro a enviar para a GPU: recortado (proporção ou faixas pretas) e, no vídeo
-   * (arquivo ou aba capturada) com a logo ligada, com a logo por cima.
+   * (arquivo ou captura de tela) com a logo ligada, com a logo por cima.
    */
   private frameSource(src: Source, el: SourceEl = src.el): SourceEl | CanvasImageSource {
     const frame = this.cropFrame(el, this.cropRect(src));
@@ -508,7 +508,7 @@ export class Engine {
   /**
    * Corte centralizado a aplicar, em fração do quadro (src.w/src.h é o tamanho de exibição,
    * que no emulador difere dos pixels do canvas): a proporção escolhida tem prioridade; sem
-   * ela, na aba capturada, vale o corte automático das faixas pretas.
+   * ela, na captura de tela, vale o corte automático das faixas pretas.
    */
   private cropRect(src: Source): CropRect | null {
     const ratio = this.aspectRatio;

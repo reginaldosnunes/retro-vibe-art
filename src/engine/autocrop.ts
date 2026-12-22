@@ -1,4 +1,4 @@
-// Corte automático das bordas pretas da aba capturada.
+// Corte automático das bordas pretas da captura de tela.
 //
 // Um vídeo em tela cheia numa tela de outra proporção, ou um Reels/Shorts vertical,
 // ocupa só parte da aba: o resto são faixas pretas que entrariam no CRT. Aqui o quadro
