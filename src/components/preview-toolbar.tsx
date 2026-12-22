@@ -38,7 +38,8 @@ export function PreviewToolbar() {
   const isVideo = s.source?.kind === "video";
   const isCamera = s.source?.kind === "camera";
   const isEmulator = s.source?.kind === "emulator";
-  const isLive = isCamera || isEmulator;
+  const isScreen = s.source?.kind === "screen";
+  const isLive = isCamera || isScreen || isEmulator;
   const recording = isLive && s.recordingSince !== null;
   const elapsed = useElapsed(s.recordingSince);
   const busy = s.exporting || !s.ready;
@@ -108,7 +109,7 @@ export function PreviewToolbar() {
         </div>
       )}
 
-      {isCamera && (
+      {(isCamera || isScreen) && (
         <span className="text-destructive flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider">
           <span className="bg-destructive size-2 animate-pulse rounded-full" />
           {recording ? `REC ${fmtTime(elapsed)}` : t("toolbar.live")}

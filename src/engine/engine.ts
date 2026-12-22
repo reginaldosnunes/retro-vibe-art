@@ -28,16 +28,21 @@ export interface ProfileEntry {
   profile: Record<string, unknown>;
 }
 
+/** CaptureController (Chrome/Edge 109+), ainda fora dos tipos do TypeScript. */
+interface CaptureControllerLike {
+  setFocusBehavior(b: "focus-captured-surface" | "no-focus-change"): void;
+}
+
 type SourceEl = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
 interface Source {
-  kind: "image" | "video" | "camera" | "emulator";
+  kind: "image" | "video" | "camera" | "screen" | "emulator";
   el: SourceEl;
   url?: string;
   w: number;
   h: number;
   name: string;
   audio?: { ctx: AudioContext; dest: MediaStreamAudioDestinationNode };
-  stream?: MediaStream; // câmera
+  stream?: MediaStream; // câmera ou captura de aba
   emu?: EmulatorAdapter; // emulador
 }
 
@@ -458,16 +463,16 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------- logo do vídeo
-  /** Quadro a enviar para a GPU: no vídeo com a logo ligada, o quadro já com a logo por cima. */
+  /** Quadro a enviar para a GPU: no vídeo (arquivo ou aba capturada) com a logo ligada, o quadro já com a logo por cima. */
   private frameSource(src: Source, el: SourceEl = src.el): SourceEl | CanvasImageSource {
-    if (src.kind !== "video" || !this.state.output.videoLogo) return el;
+    if ((src.kind !== "video" && src.kind !== "screen") || !this.state.output.videoLogo) return el;
     return this.logo.compose(el, src.w, src.h);
   }
 
   /** Reenvia o quadro atual (inclusive com o vídeo pausado) para a logo aparecer ou sumir. */
   private refreshLogo() {
     this.set({ customLogo: this.logo.custom });
-    if (this.source?.kind === "video") this.videoFrameReady = true;
+    if (this.source?.kind === "video" || this.source?.kind === "screen") this.videoFrameReady = true;
     this.dirty = true;
   }
 
@@ -553,7 +558,7 @@ export class Engine {
       v.removeAttribute("src");
       v.load();
       src.audio?.ctx.close();
-    } else if (src.kind === "camera") {
+    } else if (src.kind === "camera" || src.kind === "screen") {
       // Para os tracks: a luz da câmera apaga e o dispositivo fica livre.
       src.stream?.getTracks().forEach((t) => t.stop());
       (src.el as HTMLVideoElement).srcObject = null;
@@ -609,9 +614,10 @@ export class Engine {
     });
   }
 
-  /** Elemento que gera frames continuamente: arquivo de vídeo ou câmera. */
+  /** Elemento que gera frames continuamente: arquivo de vídeo, câmera ou captura de aba. */
   private get liveEl() {
-    return this.source?.kind === "video" || this.source?.kind === "camera" ? (this.source.el as HTMLVideoElement) : null;
+    const k = this.source?.kind;
+    return k === "video" || k === "camera" || k === "screen" ? (this.source!.el as HTMLVideoElement) : null;
   }
 
   private get video() {
@@ -775,9 +781,93 @@ export class Engine {
     this.set({ cameras: devices.map((d, i) => ({ deviceId: d.deviceId, label: d.label || t("camera.numbered", { n: i + 1 }) })) });
   }
 
-  /** Fontes ao vivo (câmera/emulador): inicia ou para a gravação. */
+  // ---------------------------------------------------------------- captura de aba
+  /** Navegador oferece captura de tela/aba? (não existe nos navegadores de celular) */
+  get canCaptureScreen() {
+    return !!navigator.mediaDevices?.getDisplayMedia;
+  }
+
+  /**
+   * Captura uma aba (ou janela/tela) escolhida pelo usuário: assim vídeos do YouTube, Vimeo,
+   * Reels etc. passam pelo efeito sem acessar a plataforma, que bloqueia a leitura dos pixels.
+   */
+  async openScreen(): Promise<void> {
+    if (this.state.exporting) return;
+    const md = navigator.mediaDevices;
+    if (!window.isSecureContext || !md?.getDisplayMedia) {
+      return this.fail(new Error(t("msg.screenUnsupported")));
+    }
+    this.setStatus("msg.screenOpening");
+    // Por padrão o Chrome passa o foco para a aba escolhida; aí esta aba fica em segundo
+    // plano, o requestAnimationFrame para e nada é desenhado nem gravado. Mantém o foco aqui.
+    const Controller = (window as { CaptureController?: new () => CaptureControllerLike }).CaptureController;
+    const controller = Controller ? new Controller() : undefined;
+    let stream: MediaStream;
+    try {
+      // Opções não padronizadas (Chrome/Edge): sugerir abas, esconder esta própria aba
+      // e permitir trocar de aba sem reiniciar. O áudio da aba vai só para a gravação.
+      stream = await md.getDisplayMedia({
+        video: { frameRate: { ideal: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: true,
+        preferCurrentTab: false,
+        selfBrowserSurface: "exclude",
+        surfaceSwitching: "include",
+        systemAudio: "include",
+        controller,
+      } as DisplayMediaStreamOptions);
+      try {
+        controller?.setFocusBehavior("no-focus-change");
+      } catch {
+        // tela inteira/janela não aceitam; só abas
+      }
+    } catch (e) {
+      // Cancelar o seletor não é erro: só volta ao estado anterior.
+      if ((e as DOMException)?.name === "NotAllowedError") return this.setStatus("msg.screenCancelled");
+      return this.fail(new Error(cameraErrorMessage(e)));
+    }
+
+    const v = document.createElement("video");
+    v.muted = true; // o som continua saindo da aba original; evita eco
+    v.playsInline = true;
+    v.srcObject = stream;
+    await v.play();
+    if (!v.videoWidth) await new Promise((ok) => v.addEventListener("loadedmetadata", ok, { once: true }));
+    this.watchVideo(v);
+
+    const track = stream.getVideoTracks()[0];
+    // O label da aba é um id interno do Chrome: mostra o tipo do que foi capturado.
+    const surface = (track?.getSettings() as { displaySurface?: string }).displaySurface;
+    const label = t(surface === "window" ? "screen.window" : surface === "monitor" ? "screen.monitor" : "screen.source");
+    // A resolução muda ao trocar de aba, redimensionar a janela ou entrar em tela cheia.
+    v.addEventListener("resize", () => {
+      const src = this.source;
+      if (src?.el !== v || !v.videoWidth) return;
+      src.w = v.videoWidth;
+      src.h = v.videoHeight;
+      this.set({ source: { kind: "screen", name: src.name, width: src.w, height: src.h } });
+      this.resizeOutput();
+    });
+    // Usuário clicou em "Parar compartilhamento" na barra do navegador.
+    track?.addEventListener("ended", () => {
+      if (this.source?.el !== v) return;
+      this.stopRecording?.();
+      this.closeScreen();
+    });
+
+    this.setSource({ kind: "screen", el: v, stream, w: v.videoWidth, h: v.videoHeight, name: "aba" });
+    this.setStatus("msg.screenOn", { label, w: v.videoWidth, h: v.videoHeight });
+  }
+
+  closeScreen() {
+    if (this.source?.kind !== "screen") return;
+    this.setSource(makeTestPattern());
+    this.setStatus("msg.screenOff");
+  }
+
+  /** Fontes ao vivo (câmera/aba/emulador): inicia ou para a gravação. */
   toggleRecording() {
-    if (this.source?.kind !== "camera" && this.source?.kind !== "emulator") return;
+    const k = this.source?.kind;
+    if (k !== "camera" && k !== "screen" && k !== "emulator") return;
     if (this.stopRecording) this.stopRecording();
     else if (!this.state.exporting) this.exportVideo();
   }
@@ -927,6 +1017,8 @@ export class Engine {
         node.connect(emuDest);
         emuDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
       }
+      // Aba capturada: o áudio dela (se o usuário marcou "compartilhar áudio") vai para o arquivo.
+      if (src.kind === "screen") src.stream?.getAudioTracks().forEach((t) => stream.addTrack(t.clone()));
       // Microfone: vai só para a gravação, nunca para os alto-falantes (evita eco/microfonia).
       if (src.kind === "camera" && this.state.output.cameraMic) {
         try {
@@ -968,10 +1060,12 @@ export class Engine {
           this.setStatus("msg.recordingVideo", { percent: Math.round(progress * 100) });
         }, 300);
         await new Promise((ok) => v.addEventListener("ended", ok, { once: true }));
-      } else if (src.kind === "camera" || src.kind === "emulator") {
+      } else if (src.kind === "camera" || src.kind === "screen" || src.kind === "emulator") {
         rec.start(250);
         this.set({ progress: null, recordingSince: performance.now() });
-        this.setStatus(src.kind === "camera" ? "msg.recordingCamera" : "msg.recordingGame");
+        this.setStatus(
+          src.kind === "camera" ? "msg.recordingCamera" : src.kind === "screen" ? "msg.recordingScreen" : "msg.recordingGame",
+        );
         await new Promise<void>((ok) => (this.stopRecording = ok));
       } else {
         const t0 = performance.now();
@@ -997,6 +1091,7 @@ export class Engine {
       clearInterval(timer);
       this.stopRecording = null;
       stream.getVideoTracks().forEach((t) => t.stop());
+      if (src.kind === "screen") stream.getAudioTracks().forEach((t) => t.stop()); // são clones
       mic?.getTracks().forEach((t) => t.stop());
       if (emuDest) {
         try {
