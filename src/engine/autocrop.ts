@@ -14,17 +14,18 @@ export interface CropRect {
 const PROBE_WIDTH = 160;   // largura da análise (px)
 const INTERVAL_MS = 400;   // intervalo entre análises
 const DARK = 28;           // canal máximo abaixo disto conta como preto
-const MIN_CONTENT = 0.02;  // fração de pixels claros para a linha/coluna ter conteúdo
+// Fração de pixels claros para a linha/coluna contar como imagem. Alta de propósito:
+// controles, título e ícones do player por cima das faixas não as transformam em imagem.
+const MIN_CONTENT = 0.2;
 const MIN_BAR = 0.02;      // faixas menores que 2% do lado são ignoradas
 const MIN_AREA = 0.12;     // conteúdo menor que isto = cena escura: mantém o corte atual
-const SHRINK_HITS = 3;     // análises iguais seguidas para cortar mais (evita cenas escuras)
-const GROW_HITS = 1;       // para cortar menos basta uma (o vídeo cresceu)
+const FIRST_MS = 1200;     // primeiro corte: leitura estável por este tempo
+const CHANGE_MS = 4000;    // mudar um corte já definido: estável por bem mais tempo (evita o aspecto "pulando")
 
 // Em frações: o Chrome muda a resolução da captura conforme a carga, e o corte tem de sobreviver.
 const TOL = 1.5 / PROBE_WIDTH;
 const same = (a: CropRect | null, b: CropRect | null) =>
   a === b || (!!a && !!b && Math.abs(a.x - b.x) <= TOL && Math.abs(a.y - b.y) <= TOL);
-const area = (r: CropRect | null) => (r ? (1 - 2 * r.x) * (1 - 2 * r.y) : 1);
 
 export class AutoCrop {
   /** Corte atual; null = quadro inteiro. */
@@ -33,12 +34,14 @@ export class AutoCrop {
   private out?: HTMLCanvasElement;
   private lastRun = 0;
   private candidate: CropRect | null = null;
-  private hits = 0;
+  private since = 0;        // desde quando o candidato se repete
+  private decided = false;  // já houve uma decisão (com ou sem corte)?
 
   reset() {
     this.rect = null;
     this.candidate = null;
-    this.hits = 0;
+    this.since = 0;
+    this.decided = false;
     this.lastRun = 0;
   }
 
@@ -49,14 +52,18 @@ export class AutoCrop {
     const found = this.detect(v);
     if (found === undefined) return false; // cena escura: não decide nada
 
-    if (same(found, this.candidate)) this.hits++;
-    else {
+    if (!same(found, this.candidate) || !this.since) {
       this.candidate = found;
-      this.hits = 1;
+      this.since = now;
     }
-    if (same(found, this.rect)) return false;
-    const needed = area(found) < area(this.rect) ? SHRINK_HITS : GROW_HITS;
-    if (this.hits < needed) return false;
+    if (same(found, this.rect)) {
+      this.decided = true;
+      return false;
+    }
+    // Só troca depois de a mesma leitura se repetir pelo tempo todo: um overlay do player
+    // ou uma cena escura passageira não mexe no aspecto.
+    if (now - this.since < (this.decided ? CHANGE_MS : FIRST_MS)) return false;
+    this.decided = true;
     this.rect = found;
     return true;
   }
