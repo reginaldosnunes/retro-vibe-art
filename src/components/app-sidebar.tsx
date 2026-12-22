@@ -7,11 +7,13 @@ import {
   ExternalLink,
   FolderOpen,
   Gamepad2,
+  MonitorPlay,
   Trash2,
   Upload, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
 import { CameraControls } from "@/components/camera-controls";
 import { EmulatorControls } from "@/components/emulator-controls";
+import { ScreenControls } from "@/components/screen-controls";
 import { VideoControls } from "@/components/video-controls";
 import { LanguageSwitch } from "@/components/language-switch";
 import { GithubIcon } from "@/components/github-icon";
@@ -107,6 +109,7 @@ export function AppSidebar() {
   const isLocked = (c: ControlDef) => state.exporting && LOCKED_WHILE_EXPORTING.has(c.key);
   const cameraOn = state.source?.kind === "camera";
   const emulatorOn = state.source?.kind === "emulator";
+  const screenOn = state.source?.kind === "screen";
   const systemNames = SYSTEMS.map((s) => s.name).join(", ");
   const profileName = state.profiles.find((p) => p.id === state.profileId)?.name ?? "—";
   const importedCount = state.profiles.filter((p) => p.group === "Importados").length;
@@ -177,6 +180,24 @@ export function AppSidebar() {
               </SidebarMenu>
               {state.source?.kind === "video" && !collapsed && <VideoControls />}
               {cameraOn && !collapsed && <CameraControls />}
+              {engine.canCaptureScreen && (
+                <SidebarMenu className="mt-1">
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      tooltip={screenOn ? t("source.screenOn") : t("source.captureTooltip")}
+                      isActive={screenOn}
+                      disabled={state.exporting || !state.ready}
+                      onClick={() => (screenOn ? setOpen(true) : engine.openScreen())}
+                      className="h-9 data-[active=true]:text-primary"
+                    >
+                      <MonitorPlay />
+                      <span>{screenOn ? t("source.screenOn") : t("source.capture")}</span>
+                      {screenOn && <span className="bg-destructive ml-auto size-2 animate-pulse rounded-full" />}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              )}
+              {screenOn && !collapsed && <ScreenControls />}
               <SidebarMenu className="mt-1">
                 <SidebarMenuItem>
                   <SidebarMenuButton
