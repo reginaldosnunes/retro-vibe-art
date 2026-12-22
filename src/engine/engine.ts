@@ -6,6 +6,7 @@ import { systemForFile, type EmulatorAdapter, type PadButton } from "@/emulators
 import type { EmulatorSystem } from "@/emulators/types";
 import { t, type MessageKey, type Vars } from "@/i18n";
 import { CRTRenderer } from "@/lib/crt/renderer.js";
+import { AutoCrop } from "./autocrop";
 import { MAX_LOGO_BYTES, VideoLogo } from "./logo";
 import {
   OUTPUT_DEFAULTS,
@@ -91,6 +92,7 @@ const PREF_DEFAULTS = {
   cameraMirror: true,    // espelhar a câmera (como um espelho/selfie)
   cameraMic: false,      // incluir o microfone na gravação da câmera
   videoLogo: true,       // logo de emissora no canto do vídeo
+  screenAutoCrop: true,  // cortar as faixas pretas da aba capturada
 };
 const PREF_KEYS = Object.keys(PREF_DEFAULTS) as (keyof typeof PREF_DEFAULTS)[];
 const LOOP_EXPORT_SECONDS = 6;
@@ -224,6 +226,7 @@ export class Engine {
   private lastTimelineEmit = 0;
   private videoFrameReady = false;
   private logo = new VideoLogo();
+  private autoCrop = new AutoCrop();
   private stopRecording: (() => void) | null = null;
   private pauseClock = { wall: 0 };
   /** Linhas virtuais antes do emulador ajustá-las à resolução do console. */
@@ -360,6 +363,7 @@ export class Engine {
     if (key === "cameraMirror") this.renderer?.setMirror(this.source?.kind === "camera" && !!value);
     if (key === "cameraId" && this.source?.kind === "camera") this.openCamera();
     if (key === "videoLogo") this.refreshLogo();
+    if (key === "screenAutoCrop") this.applyCrop(true);
     if ((PREF_KEYS as string[]).includes(key)) {
       localStorage.setItem(PREFS_KEY, JSON.stringify(Object.fromEntries(PREF_KEYS.map((k) => [k, output[k]]))));
     }
@@ -465,8 +469,30 @@ export class Engine {
   // ---------------------------------------------------------------- logo do vídeo
   /** Quadro a enviar para a GPU: no vídeo (arquivo ou aba capturada) com a logo ligada, o quadro já com a logo por cima. */
   private frameSource(src: Source, el: SourceEl = src.el): SourceEl | CanvasImageSource {
-    if ((src.kind !== "video" && src.kind !== "screen") || !this.state.output.videoLogo) return el;
-    return this.logo.compose(el, src.w, src.h);
+    const frame = src.kind === "screen" ? this.autoCrop.apply(el as HTMLVideoElement) : el;
+    if ((src.kind !== "video" && src.kind !== "screen") || !this.state.output.videoLogo) return frame;
+    return this.logo.compose(frame, src.w, src.h);
+  }
+
+  /**
+   * Aba capturada: aplica o corte das faixas pretas (e a resolução atual) ao tamanho da fonte.
+   * reset = recomeça a detecção (a opção mudou).
+   */
+  private applyCrop(reset = false) {
+    const src = this.source;
+    if (src?.kind !== "screen") return;
+    const v = src.el as HTMLVideoElement;
+    if (reset || !this.state.output.screenAutoCrop) this.autoCrop.reset();
+    if (!v.videoWidth) return;
+    const { w, h } = this.autoCrop.box(v.videoWidth, v.videoHeight);
+    this.videoFrameReady = true;
+    this.dirty = true;
+    if (w === src.w && h === src.h) return;
+    src.w = w;
+    src.h = h;
+    this.set({ source: { kind: "screen", name: src.name, width: w, height: h } });
+    this.resizeOutput();
+    this.renderer?.resetBurnIn();
   }
 
   /** Reenvia o quadro atual (inclusive com o vídeo pausado) para a logo aparecer ou sumir. */
@@ -842,10 +868,7 @@ export class Engine {
     v.addEventListener("resize", () => {
       const src = this.source;
       if (src?.el !== v || !v.videoWidth) return;
-      src.w = v.videoWidth;
-      src.h = v.videoHeight;
-      this.set({ source: { kind: "screen", name: src.name, width: src.w, height: src.h } });
-      this.resizeOutput();
+      this.applyCrop();
     });
     // Usuário clicou em "Parar compartilhamento" na barra do navegador.
     track?.addEventListener("ended", () => {
@@ -854,6 +877,7 @@ export class Engine {
       this.closeScreen();
     });
 
+    this.autoCrop.reset();
     this.setSource({ kind: "screen", el: v, stream, w: v.videoWidth, h: v.videoHeight, name: "aba" });
     this.setStatus("msg.screenOn", { label, w: v.videoWidth, h: v.videoHeight });
   }
@@ -936,6 +960,10 @@ export class Engine {
     let newFrame = false;
     const v = this.liveEl;
     const frameEl = s.kind === "emulator" ? s.el : v && v.readyState >= 2 ? v : null;
+    // Aba capturada: procura faixas pretas (parado durante a gravação, que tem tamanho fixo).
+    if (s.kind === "screen" && v && frameEl && this.state.output.screenAutoCrop && !this.state.exporting) {
+      if (this.autoCrop.update(v, performance.now())) this.applyCrop();
+    }
     if (frameEl && this.videoFrameReady) {
       r.uploadSource(this.frameSource(s, frameEl));
       this.videoFrameReady = false;
