@@ -1,17 +1,23 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent, type WheelEvent } from "react";
 
 import { engine } from "@/engine/engine";
 
-// Gestos de toque no preview (celular/tablet):
+// Gestos no preview.
+// Toque/caneta (celular/tablet):
 //   arrastar na horizontal → perfil seguinte (para a esquerda) / anterior (para a direita)
 //   arrastar na vertical   → opacidade do efeito, contínua (para cima aumenta)
-// Só reage a toque/caneta: com o mouse nada muda.
+// Mouse/touchpad:
+//   roda (ou rolagem de dois dedos) → perfil seguinte (para baixo) / anterior (para cima)
 
 const EDGE_PX = 24; // ignora toques nas bordas (gesto de voltar do sistema)
 const LOCK_PX = 12; // deslocamento até decidir o eixo
 const SWIPE_PX = 50; // deslocamento horizontal mínimo para trocar de perfil
 const OPACITY_SPAN = 0.6; // fração da altura do preview que vai de 0 a 1
 const HUD_MS = 900;
+// Roda: um "clique" da roda dá ~100 px; o touchpad manda muitos deltas pequenos, que são somados.
+const WHEEL_STEP_PX = 60;   // rolagem acumulada para trocar de perfil
+const WHEEL_COOLDOWN_MS = 180; // pausa após trocar: uma rolagem rápida não pula vários perfis
+const WHEEL_IDLE_MS = 250;  // sem rolar por este tempo, o acumulado zera
 
 export type GestureHud = { kind: "profile"; text: string; edge: boolean } | { kind: "opacity"; value: number };
 
@@ -21,6 +27,7 @@ export function usePreviewGestures() {
   const track = useRef<Track | null>(null);
   const [hud, setHud] = useState<GestureHud | null>(null);
   const hudTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wheel = useRef({ acc: 0, last: 0, lockUntil: 0 });
 
   const show = (h: GestureHud, persist = false) => {
     setHud(h);
@@ -65,15 +72,39 @@ export function usePreviewGestures() {
     if (t.axis === "y") {
       show({ kind: "opacity", value: engine.getSnapshot().output.effectOpacity });
     } else if (!cancelled && t.axis === "x" && Math.abs(dx) >= SWIPE_PX) {
-      const before = engine.getSnapshot().profileId;
-      const p = engine.stepProfile(dx < 0 ? 1 : -1);
-      if (p) show({ kind: "profile", text: p.name, edge: p.id === before });
+      step(dx < 0 ? 1 : -1);
     }
+  };
+
+  const step = (dir: 1 | -1) => {
+    const before = engine.getSnapshot().profileId;
+    const p = engine.stepProfile(dir);
+    if (p) show({ kind: "profile", text: p.name, edge: p.id === before });
+  };
+
+  const onWheel = (e: WheelEvent<HTMLElement>) => {
+    if (e.ctrlKey || e.metaKey) return; // Ctrl+roda/pinça = zoom do navegador
+    const snap = engine.getSnapshot();
+    if (!snap.ready || snap.exporting) return;
+    const w = wheel.current;
+    const now = e.timeStamp;
+    if (now - w.last > WHEEL_IDLE_MS) w.acc = 0;
+    w.last = now;
+    if (now < w.lockUntil) return;
+    // Linhas/páginas viram pixels; Shift+roda (horizontal) também vale.
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    w.acc += d * unit;
+    if (Math.abs(w.acc) < WHEEL_STEP_PX) return;
+    step(w.acc > 0 ? 1 : -1);
+    w.acc = 0;
+    w.lockUntil = now + WHEEL_COOLDOWN_MS;
   };
 
   return {
     hud,
     handlers: {
+      onWheel,
       onPointerDown,
       onPointerMove,
       onPointerUp: (e: PointerEvent<HTMLElement>) => end(e, false),

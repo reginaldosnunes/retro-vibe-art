@@ -182,7 +182,7 @@ export const pt = {
   "dialog.close": "Fechar",
 
   // rodapé
-  "footer.shortcuts": "Ctrl+B painel · F tela cheia · Espaço play/pausa · R grava (câmera/aba/jogo)",
+  "footer.shortcuts": "Ctrl+B painel · F tela cheia · Espaço play/pausa · roda troca o perfil · R grava (câmera/aba/jogo)",
   "footer.source": "Código-fonte",
   "footer.basedOn": "(GPL-3.0) · baseado no",
   "status.output": "saída {w}×{h}",

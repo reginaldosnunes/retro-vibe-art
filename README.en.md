@@ -30,7 +30,8 @@ Online: <https://reginaldosnunes.github.io/retro-vibe-art/> · Source code: <htt
   - No games are included: use your own ROMs. The file is read locally and is not sent anywhere.
 - The panel opens and collapses with the button at the top or with **Ctrl+B**. When collapsed it shows only the group icons, and clicking an icon reopens the panel at that group. The state is saved.
 - **Effect opacity** (below the profile) blends the effect with the full-resolution original image. At 0, only the geometry remains (curvature and frame). It applies to the preview, PNG and video, and is not stored in the saved profile.
-- **On touch (phone/tablet):** swiping the preview sideways switches the profile (left goes to the next one). Swiping up or down adjusts the effect opacity. Touches at the edges and the mouse are ignored.
+- **Mouse wheel over the preview** switches the profile: down goes to the next one, up to the previous one, and the profile name shows on screen. Two-finger scrolling on a touchpad works too. Ctrl+wheel is still the browser zoom.
+- **On touch (phone/tablet):** swiping the preview sideways switches the profile (left goes to the next one). Swiping up or down adjusts the effect opacity. Touches at the edges are ignored.
 - **Original** (hold) shows the image without the effect. **F** or a double click enters fullscreen. **Space** plays/pauses.
 - **Save PNG** exports the current frame at the output resolution.
 - **Export video** records the whole video with audio (MP4 or WebM, depending on the browser). For a photo, it records a 6 s animated loop.

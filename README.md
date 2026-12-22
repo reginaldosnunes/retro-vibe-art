@@ -30,7 +30,8 @@ Online: <https://reginaldosnunes.github.io/retro-vibe-art/> · Código-fonte: <h
   - Nenhum jogo vem junto: use suas próprias ROMs. O arquivo é lido localmente e não é enviado a lugar nenhum.
 - O painel abre e recolhe pelo botão no topo ou com **Ctrl+B**. Recolhido, mostra só os ícones dos grupos, e clicar num ícone reabre o painel naquele grupo. O estado fica salvo.
 - **Opacidade do efeito** (abaixo do perfil) mistura o efeito com a imagem original em resolução cheia. Em 0, sobra só a geometria (curvatura e moldura). Vale para preview, PNG e vídeo, e não entra no perfil salvo.
-- **No toque (celular/tablet):** arrastar o preview para o lado troca o perfil (para a esquerda vai ao seguinte). Arrastar para cima ou para baixo ajusta a opacidade do efeito. Toques nas bordas e o mouse são ignorados.
+- **Roda do mouse sobre o preview** troca o perfil: para baixo vai ao seguinte, para cima ao anterior, com o nome do perfil aparecendo na tela. A rolagem de dois dedos no touchpad também funciona. Ctrl+roda continua sendo o zoom do navegador.
+- **No toque (celular/tablet):** arrastar o preview para o lado troca o perfil (para a esquerda vai ao seguinte). Arrastar para cima ou para baixo ajusta a opacidade do efeito. Toques nas bordas são ignorados.
 - **Original** (segurar) mostra a imagem sem efeito. **F** ou duplo clique entra em tela cheia. **Espaço** faz play/pause.
 - **Salvar PNG** exporta o frame atual na resolução de saída.
 - **Exportar vídeo** grava o vídeo inteiro com áudio (MP4 ou WebM, conforme o navegador). Para foto, grava um loop animado de 6 s.

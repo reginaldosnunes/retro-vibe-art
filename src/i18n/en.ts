@@ -183,7 +183,7 @@ export const en: Record<MessageKey, string> = {
   "dialog.close": "Close",
 
   // footer
-  "footer.shortcuts": "Ctrl+B panel · F fullscreen · Space play/pause · R record (camera/tab/game)",
+  "footer.shortcuts": "Ctrl+B panel · F fullscreen · Space play/pause · wheel switches profile · R record (camera/tab/game)",
   "footer.source": "Source code",
   "footer.basedOn": "(GPL-3.0) · based on",
   "status.output": "output {w}×{h}",
