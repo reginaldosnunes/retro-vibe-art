@@ -118,6 +118,14 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    /* É uma ferramenta, não um documento: cliques, arrastos e duplos cliques não selecionam texto. */
+    @apply select-none;
+  }
+  /* Campos de texto continuam editáveis e selecionáveis. */
+  input,
+  textarea,
+  [contenteditable="true"] {
+    @apply select-text;
   }
   /* Barras nativas que restarem (fora da ScrollArea) seguem o tema: finas e discretas. */
   * {

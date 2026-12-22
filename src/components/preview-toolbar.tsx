@@ -45,7 +45,7 @@ export function PreviewToolbar() {
   const busy = s.exporting || !s.ready;
 
   return (
-    <header className="bg-background/80 flex h-12 shrink-0 items-center gap-2 border-b px-3 backdrop-blur select-none">
+    <header className="bg-background/80 flex h-12 shrink-0 items-center gap-2 border-b px-3 backdrop-blur">
       <Tip label={t("toolbar.toggleSidebar")}>
         <SidebarTrigger className="-ml-1" />
       </Tip>

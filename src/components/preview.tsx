@@ -38,7 +38,7 @@ export function Preview() {
     <div
       ref={containerRef}
       data-idle={idle && fullscreen}
-      className="relative min-h-0 flex-1 touch-none overflow-hidden select-none outline-none bg-[radial-gradient(ellipse_at_center,oklch(0.2_0.01_150),transparent_70%)] data-[idle=true]:cursor-none [&:fullscreen]:bg-black"
+      className="relative min-h-0 flex-1 touch-none overflow-hidden outline-none bg-[radial-gradient(ellipse_at_center,oklch(0.2_0.01_150),transparent_70%)] data-[idle=true]:cursor-none [&:fullscreen]:bg-black"
       {...handlers}
       {...game.handlers}
       onPointerMove={(e) => {
