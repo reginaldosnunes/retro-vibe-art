@@ -11,6 +11,7 @@ import {
   Trash2,
   Upload, RotateCcw, Save, SlidersHorizontal, Tv } from "lucide-react";
 
+import { AspectControl } from "@/components/aspect-control";
 import { CameraControls } from "@/components/camera-controls";
 import { EmulatorControls } from "@/components/emulator-controls";
 import { ScreenControls } from "@/components/screen-controls";
@@ -233,6 +234,7 @@ export function AppSidebar() {
                   engine.openFiles([...(e.target.files ?? [])]).then(() => (e.target.value = ""));
                 }}
               />
+              {!collapsed && <AspectControl />}
             </SidebarGroup>
 
             {/* Perfil */}

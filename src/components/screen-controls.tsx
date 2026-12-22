@@ -11,19 +11,21 @@ import { t } from "@/i18n";
 
 /** Opções da aba capturada: logo de emissora, corte das faixas pretas, trocar de aba e parar. */
 export function ScreenControls() {
-  const { output, exporting } = useEngine();
+  const { output, exporting, aspect } = useEngine();
+  const aspectLocked = aspect !== "auto"; // uma proporção escolhida substitui o corte automático
   const cropId = useId();
 
   return (
     <div className="grid gap-2 pt-2 pb-1">
       <div className="flex items-center justify-between px-2 py-0.5">
-        <Label htmlFor={cropId} className="text-muted-foreground text-xs font-normal" title={t("screen.autoCropHint")}>
+        <Label htmlFor={cropId} className="text-muted-foreground text-xs font-normal" title={t(aspectLocked ? "screen.autoCropLocked" : "screen.autoCropHint")}>
           {t("screen.autoCrop")}
         </Label>
         <Switch
           id={cropId}
-          checked={output.screenAutoCrop}
-          disabled={exporting}
+          checked={output.screenAutoCrop && !aspectLocked}
+          disabled={exporting || aspectLocked}
+          title={aspectLocked ? t("screen.autoCropLocked") : undefined}
           onCheckedChange={(v) => engine.setOutput("screenAutoCrop", v)}
         />
       </div>

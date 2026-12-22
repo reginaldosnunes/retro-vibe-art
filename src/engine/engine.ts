@@ -6,7 +6,7 @@ import { systemForFile, type EmulatorAdapter, type PadButton } from "@/emulators
 import type { EmulatorSystem } from "@/emulators/types";
 import { t, type MessageKey, type Vars } from "@/i18n";
 import { CRTRenderer } from "@/lib/crt/renderer.js";
-import { AutoCrop } from "./autocrop";
+import { AutoCrop, type CropRect } from "./autocrop";
 import { MAX_LOGO_BYTES, VideoLogo } from "./logo";
 import {
   OUTPUT_DEFAULTS,
@@ -73,6 +73,8 @@ export interface EngineState {
   comparing: boolean;
   /** A logo do vídeo é uma imagem escolhida pelo usuário (e não a padrão). */
   customLogo: boolean;
+  /** Proporção forçada ("4:3", "2.39:1"…) ou "auto" (a da mídia). Vale para qualquer fonte. */
+  aspect: string;
   /** Mensagem traduzível (key + vars) ou texto pronto (erros vindos do navegador). */
   status: EngineStatus;
 }
@@ -164,6 +166,21 @@ function makeTestPattern(): Source {
   return { kind: "image", el: c, w: c.width, h: c.height, name: "padrao-de-teste" };
 }
 
+/** Proporções da lista (largura:altura). Outros valores entram como personalizados. */
+export const ASPECT_PRESETS = ["4:3", "16:9", "16:10", "1:1", "5:4", "3:2", "21:9", "2.39:1", "9:16", "3:4", "4:5"];
+
+/** "16:9", "2.39:1" ou "1.85" → largura/altura; null se inválido ou "auto". */
+export function parseAspect(value: string): number | null {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:[:/x×]\s*(\d+(?:[.,]\d+)?))?\s*$/i.exec(value);
+  if (!m) return null;
+  const w = parseFloat(m[1].replace(",", "."));
+  const h = m[2] ? parseFloat(m[2].replace(",", ".")) : 1;
+  const r = w / h;
+  return Number.isFinite(r) && r >= 0.1 && r <= 10 ? r : null;
+}
+
+const sizeOf = ({ w, h }: { w: number; h: number }) => ({ width: w, height: h });
+
 function cameraErrorMessage(e: unknown) {
   switch ((e as DOMException)?.name) {
     case "NotAllowedError":
@@ -211,6 +228,7 @@ export class Engine {
     fullscreen: false,
     comparing: false,
     customLogo: false,
+    aspect: "auto",
     status: { key: "msg.loading", error: false },
   };
   private listeners = new Set<() => void>();
@@ -363,7 +381,10 @@ export class Engine {
     if (key === "cameraMirror") this.renderer?.setMirror(this.source?.kind === "camera" && !!value);
     if (key === "cameraId" && this.source?.kind === "camera") this.openCamera();
     if (key === "videoLogo") this.refreshLogo();
-    if (key === "screenAutoCrop") this.applyCrop(true);
+    if (key === "screenAutoCrop") {
+      this.autoCrop.reset();
+      this.refreshCrop();
+    }
     if ((PREF_KEYS as string[]).includes(key)) {
       localStorage.setItem(PREFS_KEY, JSON.stringify(Object.fromEntries(PREF_KEYS.map((k) => [k, output[k]]))));
     }
@@ -467,32 +488,97 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------- logo do vídeo
-  /** Quadro a enviar para a GPU: no vídeo (arquivo ou aba capturada) com a logo ligada, o quadro já com a logo por cima. */
+  /**
+   * Quadro a enviar para a GPU: recortado (proporção ou faixas pretas) e, no vídeo
+   * (arquivo ou aba capturada) com a logo ligada, com a logo por cima.
+   */
   private frameSource(src: Source, el: SourceEl = src.el): SourceEl | CanvasImageSource {
-    const frame = src.kind === "screen" ? this.autoCrop.apply(el as HTMLVideoElement) : el;
+    const frame = this.cropFrame(el, this.cropRect(src));
     if ((src.kind !== "video" && src.kind !== "screen") || !this.state.output.videoLogo) return frame;
-    return this.logo.compose(frame, src.w, src.h);
+    const { w, h } = this.viewSize(src);
+    return this.logo.compose(frame, w, h);
+  }
+
+  // ---------------------------------------------------------------- proporção e corte
+  /** Proporção escolhida (largura/altura) ou null = a da mídia. */
+  private get aspectRatio(): number | null {
+    return parseAspect(this.state.aspect);
   }
 
   /**
-   * Aba capturada: aplica o corte das faixas pretas (e a resolução atual) ao tamanho da fonte.
-   * reset = recomeça a detecção (a opção mudou).
+   * Corte centralizado a aplicar, em fração do quadro (src.w/src.h é o tamanho de exibição,
+   * que no emulador difere dos pixels do canvas): a proporção escolhida tem prioridade; sem
+   * ela, na aba capturada, vale o corte automático das faixas pretas.
    */
-  private applyCrop(reset = false) {
+  private cropRect(src: Source): CropRect | null {
+    const ratio = this.aspectRatio;
+    if (ratio) {
+      const a = src.w / src.h;
+      if (Math.abs(a - ratio) < 0.005) return null;
+      return a > ratio ? { x: (1 - ratio / a) / 2, y: 0 } : { x: 0, y: (1 - a / ratio) / 2 };
+    }
+    if (src.kind === "screen" && this.state.output.screenAutoCrop) return this.autoCrop.rect;
+    return null;
+  }
+
+  /** Tamanho de exibição depois do corte. */
+  private viewSize(src: Source) {
+    const r = this.cropRect(src);
+    return {
+      w: Math.max(2, Math.round(src.w * (1 - 2 * (r?.x ?? 0)))),
+      h: Math.max(2, Math.round(src.h * (1 - 2 * (r?.y ?? 0)))),
+    };
+  }
+
+  private cropCanvas?: HTMLCanvasElement;
+
+  /** Recorta o quadro (em pixels do próprio elemento) num canvas reaproveitado. */
+  private cropFrame(el: SourceEl, r: CropRect | null): SourceEl | HTMLCanvasElement {
+    if (!r) return el;
+    const [fw, fh] =
+      el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight]
+      : el instanceof HTMLImageElement ? [el.naturalWidth, el.naturalHeight]
+      : [el.width, el.height];
+    if (!fw || !fh) return el;
+    const x = Math.round(r.x * fw);
+    const y = Math.round(r.y * fh);
+    const w = Math.max(1, fw - 2 * x);
+    const h = Math.max(1, fh - 2 * y);
+    const c = (this.cropCanvas ??= document.createElement("canvas"));
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+    const g = c.getContext("2d")!;
+    g.imageSmoothingEnabled = false; // cópia 1:1: pixels do emulador continuam nítidos
+    g.drawImage(el, x, y, w, h, 0, 0, w, h);
+    return c;
+  }
+
+  /** O corte mudou (proporção, faixas detectadas, resolução): novo tamanho e quadro reenviado. */
+  private refreshCrop() {
     const src = this.source;
-    if (src?.kind !== "screen") return;
-    const v = src.el as HTMLVideoElement;
-    if (reset || !this.state.output.screenAutoCrop) this.autoCrop.reset();
-    if (!v.videoWidth) return;
-    const { w, h } = this.autoCrop.box(v.videoWidth, v.videoHeight);
-    this.videoFrameReady = true;
-    this.dirty = true;
-    if (w === src.w && h === src.h) return;
-    src.w = w;
-    src.h = h;
-    this.set({ source: { kind: "screen", name: src.name, width: w, height: h } });
+    if (!src || !this.renderer) return;
+    const { w, h } = this.viewSize(src);
+    const s = this.state.source;
+    if (s && (s.width !== w || s.height !== h)) {
+      this.set({ source: { ...s, width: w, height: h } });
+      this.renderer.resetBurnIn();
+    }
     this.resizeOutput();
-    this.renderer?.resetBurnIn();
+    // Fontes paradas (foto, padrão de teste) não reenviam quadros sozinhas.
+    if (this.liveEl || src.kind === "emulator") this.videoFrameReady = true;
+    else this.renderer.uploadSource(this.frameSource(src));
+    this.dirty = true;
+  }
+
+  /** Escolhe a proporção ("auto" = a da mídia). Desliga, na prática, o corte automático. */
+  setAspect(value: string) {
+    if (this.state.exporting || value === this.state.aspect) return;
+    if (value !== "auto" && !parseAspect(value)) return;
+    this.set({ aspect: value });
+    this.autoCrop.reset(); // de volta ao "auto", a detecção recomeça do zero
+    this.refreshCrop();
   }
 
   /** Reenvia o quadro atual (inclusive com o vídeo pausado) para a logo aparecer ou sumir. */
@@ -609,7 +695,7 @@ export class Engine {
       }
     }
     this.set({
-      source: { kind: src.kind, name: src.name, width: src.w, height: src.h, system: src.emu?.system },
+      source: { kind: src.kind, name: src.name, ...sizeOf(this.viewSize(src)), system: src.emu?.system },
       playing: false,
       currentTime: 0,
       duration: isVideo ? (src.el as HTMLVideoElement).duration : 0,
@@ -779,8 +865,7 @@ export class Engine {
       if (src?.el !== v || !v.videoWidth) return;
       src.w = v.videoWidth;
       src.h = v.videoHeight;
-      this.set({ source: { kind: "camera", name: src.name, width: src.w, height: src.h } });
-      this.resizeOutput();
+      this.refreshCrop();
     });
     track?.addEventListener("ended", () => {
       if (this.source?.el !== v) return;
@@ -868,7 +953,9 @@ export class Engine {
     v.addEventListener("resize", () => {
       const src = this.source;
       if (src?.el !== v || !v.videoWidth) return;
-      this.applyCrop();
+      src.w = v.videoWidth;
+      src.h = v.videoHeight;
+      this.refreshCrop();
     });
     // Usuário clicou em "Parar compartilhamento" na barra do navegador.
     track?.addEventListener("ended", () => {
@@ -917,7 +1004,7 @@ export class Engine {
   private resizeOutput() {
     // Mudar o tamanho do canvas no meio de uma gravação quebraria o vídeo; aplica ao terminar.
     if (!this.source || !this.renderer || this.state.exporting) return;
-    const { w, h } = this.source;
+    const { w, h } = this.viewSize(this.source);
     const target = this.state.output.outputSize;
     let scale = target > 0 ? target / Math.min(w, h) : 1;
     if (this.isFullscreen() && this.state.output.fullscreenRes === "screen") {
@@ -961,8 +1048,10 @@ export class Engine {
     const v = this.liveEl;
     const frameEl = s.kind === "emulator" ? s.el : v && v.readyState >= 2 ? v : null;
     // Aba capturada: procura faixas pretas (parado durante a gravação, que tem tamanho fixo).
-    if (s.kind === "screen" && v && frameEl && this.state.output.screenAutoCrop && !this.state.exporting) {
-      if (this.autoCrop.update(v, performance.now())) this.applyCrop();
+    // Com uma proporção escolhida a detecção fica desligada.
+    const detect = this.state.output.screenAutoCrop && !this.aspectRatio && !this.state.exporting;
+    if (s.kind === "screen" && v && frameEl && detect) {
+      if (this.autoCrop.update(v, performance.now())) this.refreshCrop();
     }
     if (frameEl && this.videoFrameReady) {
       r.uploadSource(this.frameSource(s, frameEl));

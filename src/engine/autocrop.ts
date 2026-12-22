@@ -2,8 +2,8 @@
 //
 // Um vídeo em tela cheia numa tela de outra proporção, ou um Reels/Shorts vertical,
 // ocupa só parte da aba: o resto são faixas pretas que entrariam no CRT. Aqui o quadro
-// é analisado em baixa resolução de tempos em tempos e o retângulo com conteúdo vira
-// a imagem enviada para a GPU.
+// é analisado em baixa resolução de tempos em tempos; o engine recorta o retângulo
+// com conteúdo antes de enviar o quadro para a GPU.
 
 /** Faixa cortada de cada lado, em fração do quadro (0–0.5). O corte é sempre centralizado. */
 export interface CropRect {
@@ -31,7 +31,6 @@ export class AutoCrop {
   /** Corte atual; null = quadro inteiro. */
   rect: CropRect | null = null;
   private probe?: HTMLCanvasElement;
-  private out?: HTMLCanvasElement;
   private lastRun = 0;
   private candidate: CropRect | null = null;
   private since = 0;        // desde quando o candidato se repete
@@ -66,27 +65,6 @@ export class AutoCrop {
     this.decided = true;
     this.rect = found;
     return true;
-  }
-
-  /** Retângulo do corte em pixels de um quadro w×h (dimensões pares). */
-  box(w: number, h: number) {
-    const even = (n: number) => Math.round(n / 2) * 2;
-    const x = this.rect ? even(this.rect.x * w) : 0;
-    const y = this.rect ? even(this.rect.y * h) : 0;
-    return { x, y, w: Math.max(2, w - 2 * x), h: Math.max(2, h - 2 * y) };
-  }
-
-  /** Quadro recortado (ou o próprio vídeo, sem corte). */
-  apply(v: HTMLVideoElement): CanvasImageSource {
-    if (!this.rect || !v.videoWidth) return v;
-    const r = this.box(v.videoWidth, v.videoHeight);
-    const c = (this.out ??= document.createElement("canvas"));
-    if (c.width !== r.w || c.height !== r.h) {
-      c.width = r.w;
-      c.height = r.h;
-    }
-    c.getContext("2d")!.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-    return c;
   }
 
   /** Retângulo com conteúdo; null = sem faixas; undefined = quadro escuro demais para decidir. */
